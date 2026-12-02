@@ -108,6 +108,7 @@ class Twin:
     def __init__(self, net: Network):
         self.net = net
         self._corr: dict = {}
+        self._rot: dict = {}
 
     def corridor(self, links: dict) -> list[tuple[Trip, int, float]]:
         """Trips whose route crosses the asset: (trip, section index, fraction of the section)."""
@@ -156,6 +157,16 @@ class Twin:
 
     def _next_rotation(self, t: Trip, arr_end0: float) -> Trip | None:
         """Next trip of the same line leaving the terminus of t (assumed same vehicle)."""
+        k = (t.key, id(self.net.trips))
+        if k in self._rot:
+            return self._rot[k]
+        u = self._find_rotation(t)
+        if len(self._rot) > 50000:
+            self._rot.clear()
+        self._rot[k] = u
+        return u
+
+    def _find_rotation(self, t: Trip) -> Trip | None:
         st = station_of(self.net.stops[t.stops[-1]][0])
         net = self.net
         lo = bisect.bisect_left(net._starts, t.arr[-1] + 60)

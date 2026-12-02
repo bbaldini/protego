@@ -19,6 +19,7 @@ logged or returned by the API.
 from __future__ import annotations
 
 import bisect
+import functools
 import datetime as dt
 import gzip
 import json
@@ -82,6 +83,11 @@ def ease(u: float) -> float:
 
 
 def ease_inv(f: float) -> float:
+    return _ease_inv(round(f, 4))
+
+
+@functools.lru_cache(maxsize=65536)
+def _ease_inv(f: float) -> float:
     lo, hi = 0.0, 1.0
     for _ in range(30):
         m = (lo + hi) / 2
