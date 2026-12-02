@@ -170,6 +170,11 @@ button{font:inherit;color:inherit}
 .td.held rect{stroke:var(--watch);stroke-width:1.6;animation:blink 1s steps(2) infinite}
 .td .num{fill:#ffd54a;font:600 12px var(--mono);letter-spacing:.4px}
 .td .spd{fill:#9aa4ae;font:500 9.5px var(--mono)}
+.td.small .num{font-size:10.5px;letter-spacing:.2px}
+.far .arm,.far .arm-stripe,.far .lamp{display:none}
+.tlod-edge{fill:none;stroke:#11161c;stroke-width:10;stroke-linecap:round;stroke-linejoin:round}
+.tlod-body{fill:none;stroke:#f2f4f6;stroke-width:6.5;stroke-linecap:round;stroke-linejoin:round}
+.tlod-chev{fill:#d8141b;stroke:#11161c;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 1.5px #000)}
 .sig-post{stroke:var(--muted);stroke-width:1.5}
 .sig-red{fill:#ff4040}.sig-green{fill:#30e07a}
 .legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:11.5px;margin-left:auto}
@@ -502,7 +507,7 @@ const TAGOFF={"PM-101":[-88,-14],"PM-102":[-88,-16],"PM-103":[-88,14],"TC-101":[
 function bearingPx(id,ll){const s=stubLL(id,ll,15),a=P(s[0]),b=P(s.at(-1));return Math.atan2(b[1]-a[1],b[0]-a[0])}
 function drawStatic(){
   if(!map)return;const L=S.layout,G=L.geo;
-  const z=map.getZoom(),lat=map.getCenter().lat;pxm=Math.pow(2,z+8)/(40075016.686*Math.cos(lat*Math.PI/180));
+  const z=map.getZoom(),lat=map.getCenter().lat;pxm=Math.pow(2,z+8)/(40075016.686*Math.cos(lat*Math.PI/180));ov.classList.toggle("far",z<14);
   const tw=Math.max(3,Math.min(9,2.2*pxm*1.435));
   M.other.innerHTML="";for(const p of G.other_tracks)el("path",{d:pd(p.map(P)),class:"other-track"},M.other);
   M.cross.innerHTML="";for(const c of G.level_crossings){if(c.asset)continue;const [x,y]=P([c.lat,c.lon]);
@@ -550,19 +555,22 @@ function applyState(){
 const CONSIST=[["car",20.5],["pm",5],["car",20.5],["gap",1.2],["car",20.5],["pm",5],["car",20.5]];
 function trainGeom(t){
   if(!M.trains[t.id]){
-    const g=el("g",{class:"train"},M.trainLayer);const beam=el("path",{class:"beam"},g);
-    const shadow=el("g",{},g),parts=[];
+    const g=el("g",{class:"train"},M.trainLayer),full=el("g",{},g),lod=el("g",{class:"tlod"},g);
+    const beam=el("path",{class:"beam"},full);
+    const shadow=el("g",{},full),parts=[];
     for(const [k] of CONSIST){if(k==="gap"){parts.push(null);continue}
-      parts.push({sh:el("path",{class:"car car-shadow"},shadow),edge:el("path",{class:"car car-edge"},g),
-        body:el("path",{class:"car "+(k==="pm"?"car-pm":"car-body")},g),roof:el("path",{class:"car car-roof"},g),k})}
-    const mk=()=>{const n=el("g",{},g);el("path",{class:"nose",d:"M0 -6.2 L7 -5.6 Q14 -3.8 14.6 0 Q14 3.8 7 5.6 L0 6.2 Z"},n);
+      parts.push({sh:el("path",{class:"car car-shadow"},shadow),edge:el("path",{class:"car car-edge"},full),
+        body:el("path",{class:"car "+(k==="pm"?"car-pm":"car-body")},full),roof:el("path",{class:"car car-roof"},full),k})}
+    const mk=()=>{const n=el("g",{},full);el("path",{class:"nose",d:"M0 -6.2 L7 -5.6 Q14 -3.8 14.6 0 Q14 3.8 7 5.6 L0 6.2 Z"},n);
       el("path",{class:"glass",d:"M8.6 -4.6 Q12.4 -2.6 12.6 0 Q12.4 2.6 8.6 4.6 L7.4 4 Q10 2 10 0 Q10 -2 7.4 -4 Z"},n);
       return {n,lamps:[el("circle",{cx:12.4,cy:-3.3,r:1.25},n),el("circle",{cx:12.4,cy:3.3,r:1.25},n)]}};
     const front=mk(),rear=mk();
+    /* simplified symbol for far zoom: one pill along the track plus a heading chevron */
+    const lodEdge=el("path",{class:"tlod-edge"},lod),lodBody=el("path",{class:"tlod-body"},lod),chev=el("path",{class:"tlod-chev",d:"M-3.5 -5 L4.5 0 L-3.5 5 Z"},lod);
     const td=el("g",{class:"td"},M.tdLayer);const r=el("rect",{height:30,width:96,rx:2},td);
     const num=el("text",{class:"num",x:7,y:13},td),spd=el("text",{class:"spd",x:7,y:25},td);
     td.style.cursor="pointer";td.onclick=()=>{follow=t.id;renderFollow()};
-    M.trains[t.id]={g,beam,parts,front,rear,td,r,num,spd};
+    M.trains[t.id]={g,full,lod,lodEdge,lodBody,chev,beam,parts,front,rear,td,r,num,spd,side:1,ang:0,mode:""};
   }
   return M.trains[t.id];
 }
@@ -575,35 +583,51 @@ function frame(){
       let s=t.s;if(t.v>0)s=Math.min(t.s+t.v*dt,Math.max(t.eoa,t.s));
       const m=trainGeom(t);
       const tot=CONSIST.reduce((a,c)=>a+c[1],0),scale=t.len*mPerU/tot,nose=14.6*k/pxm/mPerU;
-      // sample the body every ~4 m in pixel space
-      const n=Math.max(8,Math.ceil(t.len*mPerU/4)),pts=[],cum=[];
+      const trainPx=t.len*mPerU*pxm,detail=trainPx>=55;
+      const mode=detail?"full":"lod";
+      if(m.mode!==mode){m.mode=mode;m.full.style.display=detail?"":"none";m.lod.style.display=detail?"none":"";m.spd.style.display=detail?"":"none";m.r.setAttribute("height",detail?30:18)}
+      // sample the body every ~4 m (fewer points when zoomed out)
+      const n=detail?Math.max(8,Math.ceil(t.len*mPerU/4)):6,pts=[],cum=[];
       for(let i=0;i<=n;i++){const ss=s-t.len+i*t.len/n;pts.push(P(trainLL(t,ss)));cum.push(ss)}
-      let e=s-nose;let pi=0;
-      for(const [kind,len] of CONSIST){const L=len*scale/mPerU;
-        if(kind!=="gap"){const p=m.parts[pi],seg=subPath(pts,cum.map(c=>c),e-L,e),d=pd(seg);
-          p.sh.setAttribute("d",d);p.edge.setAttribute("d",d);p.body.setAttribute("d",d);p.roof.setAttribute("d",d);
-          p.sh.style.strokeWidth=W+3;p.edge.style.strokeWidth=W+1.6;p.body.style.strokeWidth=W;
-          p.roof.style.strokeWidth=W*.42;p.roof.style.strokeDasharray=`${(W*.3).toFixed(1)} ${(W*.75).toFixed(1)}`}
-        pi++;e-=L}
       const ang=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
-      const hd=subPath(pts,cum,s-nose-0.02,s-nose),tl=subPath(pts,cum,s-t.len+nose,s-t.len+nose+0.02);
-      const hA=ang(hd[0],hd.at(-1)),tA=ang(tl.at(-1),tl[0]);
-      const H=hd.at(-1),T=tl[0];
-      m.front.n.setAttribute("transform",`translate(${H[0].toFixed(1)},${H[1].toFixed(1)}) rotate(${hA.toFixed(1)}) scale(${k.toFixed(3)})`);
-      m.rear.n.setAttribute("transform",`translate(${T[0].toFixed(1)},${T[1].toFixed(1)}) rotate(${tA.toFixed(1)}) scale(${k.toFixed(3)})`);
-      m.front.lamps.forEach(c=>c.setAttribute("class","headlamp"));m.rear.lamps.forEach(c=>c.setAttribute("class","taillamp"));
-      m.beam.setAttribute("d","M0 -4 L52 -17 L52 17 L0 4 Z");
-      m.beam.setAttribute("transform",`translate(${(H[0]+Math.cos(hA*Math.PI/180)*14*k).toFixed(1)},${(H[1]+Math.sin(hA*Math.PI/180)*14*k).toFixed(1)}) rotate(${hA.toFixed(1)}) scale(${Math.max(.6,k).toFixed(2)})`);
+      // heading from the whole train extent, held steady when the train is only a few pixels long
+      const span=Math.hypot(pts.at(-1)[0]-pts[0][0],pts.at(-1)[1]-pts[0][1]);
+      if(span>1.5)m.ang=ang(pts[0],pts.at(-1));
+      const H=pts.at(-1);
+      if(detail){
+        let e=s-nose;let pi=0;
+        for(const [kind,len] of CONSIST){const L=len*scale/mPerU;
+          if(kind!=="gap"){const p=m.parts[pi],seg=subPath(pts,cum,e-L,e),d=pd(seg);
+            p.sh.setAttribute("d",d);p.edge.setAttribute("d",d);p.body.setAttribute("d",d);p.roof.setAttribute("d",d);
+            p.sh.style.strokeWidth=W+3;p.edge.style.strokeWidth=W+1.6;p.body.style.strokeWidth=W;
+            p.roof.style.strokeWidth=W*.42;p.roof.style.strokeDasharray=`${(W*.3).toFixed(1)} ${(W*.75).toFixed(1)}`}
+          pi++;e-=L}
+        const hd=subPath(pts,cum,s-nose-0.02,s-nose),tl=subPath(pts,cum,s-t.len+nose,s-t.len+nose+0.02);
+        const hA=ang(hd[0],hd.at(-1)),tA=ang(tl.at(-1),tl[0]);
+        const Hn=hd.at(-1),T=tl[0];
+        m.front.n.setAttribute("transform",`translate(${Hn[0].toFixed(1)},${Hn[1].toFixed(1)}) rotate(${hA.toFixed(1)}) scale(${k.toFixed(3)})`);
+        m.rear.n.setAttribute("transform",`translate(${T[0].toFixed(1)},${T[1].toFixed(1)}) rotate(${tA.toFixed(1)}) scale(${k.toFixed(3)})`);
+        m.front.lamps.forEach(c=>c.setAttribute("class","headlamp"));m.rear.lamps.forEach(c=>c.setAttribute("class","taillamp"));
+        m.beam.setAttribute("d","M0 -4 L52 -17 L52 17 L0 4 Z");
+        m.beam.setAttribute("transform",`translate(${(Hn[0]+Math.cos(hA*Math.PI/180)*14*k).toFixed(1)},${(Hn[1]+Math.sin(hA*Math.PI/180)*14*k).toFixed(1)}) rotate(${hA.toFixed(1)}) scale(${Math.max(.6,k).toFixed(2)})`);
+      }else{
+        const d=pd(pts);m.lodEdge.setAttribute("d",d);m.lodBody.setAttribute("d",d);
+        const ar=m.ang*Math.PI/180;
+        m.chev.setAttribute("transform",`translate(${(H[0]+Math.cos(ar)*9).toFixed(1)},${(H[1]+Math.sin(ar)*9).toFixed(1)}) rotate(${m.ang.toFixed(1)})`);
+      }
       // train describer
       const kmh=Math.round(t.v*mPerU/(st.speed_factor||6)*3.6),held=t.held&&t.v<0.02&&!t.dwell,tt=t.timetable||{};
-      const num=t.service,dl=tt.delay?` +${tt.delay}'`:"";
+      const num=detail?t.service:`${t.service} → ${tt.to||t.dest}`,dl=tt.delay?` +${tt.delay}'`:"";
       const spd=(t.dwell>0?"at platform":held?"held at signal":`${kmh} km/h`)+` → ${tt.to||t.dest}${dl}`;
       if(m.num.textContent!==num)m.num.textContent=num;if(m.spd.textContent!==spd)m.spd.textContent=spd;
-      m.td.setAttribute("class","td"+(held?" held":""));
-      const w=Math.max(num.length*7.4,spd.length*5.9)+14;m.r.setAttribute("width",w);
-      const mid=pts[Math.floor(pts.length/2)],a=ang(pts[0],pts.at(-1))*Math.PI/180;
-      const side=Math.sin(a)>=0?1:-1,ox=-Math.sin(a)*side*(W+26),oy=Math.cos(a)*side*(W+26);
-      m.td.setAttribute("transform",`translate(${(mid[0]+ox+(ox<0?-w:0)).toFixed(1)},${(mid[1]+oy-15).toFixed(1)})`);
+      m.td.setAttribute("class","td"+(held?" held":"")+(detail?"":" small"));
+      const w=detail?Math.max(num.length*7.4,spd.length*5.9)+14:num.length*6.3+12;m.r.setAttribute("width",w);
+      const mid=pts[Math.floor(pts.length/2)],a=m.ang*Math.PI/180;
+      // pick the label side with hysteresis so it does not flip on every frame
+      const sn=Math.sin(a);if(sn>0.25)m.side=1;else if(sn<-0.25)m.side=-1;
+      const gap=detail?W+26:22,h=detail?30:18;
+      const ox=-Math.sin(a)*m.side*gap,oy=Math.cos(a)*m.side*gap;
+      m.td.setAttribute("transform",`translate(${(mid[0]+ox+(ox<0?-w:0)).toFixed(1)},${(mid[1]+oy-h/2).toFixed(1)})`);
       if(follow===t.id){const c=map.getSize(),hp=P(trainLL(t,s));
         if(Math.hypot(hp[0]-c.x/2,hp[1]-c.y/2)>40)map.panBy([hp[0]-c.x/2,hp[1]-c.y/2],{animate:false})}
     }
