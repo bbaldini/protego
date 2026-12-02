@@ -46,6 +46,7 @@ The console opens at http://127.0.0.1:8820. It shows:
   over it today and the next ones with their live delay, and what a failure
   now would cost: trains and delay-minutes within the time to restore. This
   turns *health* into a maintenance priority.
+- **Guide**: the red *Guide* button walks through the console in six steps (it opens by itself on the first visit).
 - **Digital twin**: *what if we intervene?* For the selected asset the
   twin takes the real state of the line (timetable plus live delays) and
   plays it forward with the track over the asset closed, for planned work

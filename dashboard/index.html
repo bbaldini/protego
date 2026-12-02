@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#0a0d12; --bg2:#0e1218; --panel:#121821; --panel2:#18202b; --raised:#1d2733;
@@ -20,17 +20,17 @@
   --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Consolas,monospace;
 }
 :root[data-theme="light"]{
-  --bg:#eef1f5; --bg2:#e6eaf0; --panel:#ffffff; --panel2:#f6f8fb; --raised:#eef2f7;
-  --line:#dfe4eb; --line2:#cfd6e0; --ink:#121821; --ink2:#334155; --muted:#64748b;
-  --accent:#2563eb; --accent2:#1d4ed8; --accent-soft:rgba(37,99,235,.10);
-  --ok:#16a34a; --watch:#ca8a04; --alert:#ea580c; --fault:#dc2626; --sec:#c026d3;
-  --track:#38bdf8; --track-occ:#dc2626; --track-route:#16a34a;
+  --bg:#f6f6f6; --bg2:#ffffff; --panel:#ffffff; --panel2:#f6f6f6; --raised:#f0f0f0;
+  --line:#e5e5e5; --line2:#d2d2d2; --ink:#000000; --ink2:#444444; --muted:#767676;
+  --accent:#eb0000; --accent2:#eb0000; --accent-soft:rgba(235,0,0,.06);
+  --ok:#00973b; --watch:#c88a00; --alert:#e84e10; --fault:#eb0000; --sec:#a3289f;
+  --track:#2d9cdb; --track-occ:#eb0000; --track-route:#00973b;
   --t1:#0f8a5f; --t2:#1f5fae; --livery-body:#f4f6f8; --scope-bg:#0b1118; --scope-grid:#1a2633; --scope-trace:#3ef08f;
-  --road:#e3e7ed; --shadow:0 10px 30px rgba(15,23,42,.12);
+  --road:#e3e7ed; --shadow:0 8px 24px rgba(0,0,0,.12);
 }
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:13.5px/1.45 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:13.5px/1.45 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
 button{font:inherit;color:inherit}
 .mono{font-family:var(--mono)}
 .muted{color:var(--muted)}
@@ -106,15 +106,27 @@ button{font:inherit;color:inherit}
 :root[data-theme="light"] #map .leaflet-tile-pane{filter:none}
 #ov{position:absolute;inset:0;width:100%;height:100%;z-index:450;pointer-events:none}
 #net{position:absolute;inset:0;width:100%;height:100%;z-index:440;pointer-events:none}
-.ntip{position:absolute;z-index:520;pointer-events:none;background:rgba(5,6,7,.94);border:1px solid #3a4048;border-radius:3px;padding:7px 9px;font:12px "IBM Plex Sans",sans-serif;color:#e7edf4;min-width:170px;max-width:290px;display:none}
+.ntip{position:absolute;z-index:520;pointer-events:none;background:rgba(5,6,7,.94);border:1px solid #3a4048;border-radius:3px;padding:7px 9px;font:12px "Inter",sans-serif;color:#e7edf4;min-width:170px;max-width:290px;display:none}
 .ntip b{font:600 12.5px var(--mono);color:#ffd54a}.ntip .m{color:#9aa4ae;font-size:11px}.ntip .est{color:#9aa4ae;font-size:10.5px;margin-top:4px;border-top:1px solid #2a3038;padding-top:4px}
 .ntip .warn{color:#ffb020;font-weight:600}
+/* guide */
+.guide{position:fixed;inset:0;z-index:2000}
+.guide .ghole{position:fixed;border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.55);border:2px solid #eb0000;transition:all .25s;pointer-events:none}
+.guide .gcard{position:fixed;width:360px;background:#fff;color:#000;border-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,.35);padding:18px 18px 12px;font-size:13.5px;line-height:1.5;transition:left .25s,top .25s}
+.guide .gcard.center{left:50%;top:50%;transform:translate(-50%,-50%);width:440px}
+.guide.no-hole .ghole{display:none}
+.guide .gcard h3{margin:2px 0 8px;font-size:18px}.guide .gstep{color:#eb0000;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px}
+.guide .gbody{color:#222}.guide .gnav{display:flex;gap:6px;margin-top:14px}
+.guide .gdots{display:flex;gap:5px;justify-content:center;margin-top:10px}.guide .gdots i{width:6px;height:6px;border-radius:50%;background:#d2d2d2}.guide .gdots i.on{background:#eb0000}
+.guide .gk{display:inline-flex;align-items:center;gap:5px;font-weight:600;min-width:84px}.guide .gk i{width:9px;height:9px;border-radius:50%}
+.guide .gr{background:#00973b}.guide .gs{background:#c88a00}
+.guide .btn{color:#000;background:#fff;border-color:#d2d2d2}.guide .btn.primary{background:#eb0000;border-color:#eb0000;color:#fff}
 /* digital twin */
-.twinbar{position:absolute;left:10px;right:10px;bottom:10px;z-index:510;display:none;align-items:center;gap:10px;background:rgba(10,13,18,.94);border:1px solid #4c8dff;border-radius:4px;padding:7px 10px;font:12px "IBM Plex Sans",sans-serif;color:#e7edf4}
+.twinbar{position:absolute;left:10px;right:10px;bottom:10px;z-index:510;display:none;align-items:center;gap:10px;background:rgba(10,13,18,.94);border:1px solid #4c8dff;border-radius:4px;padding:7px 10px;font:12px "Inter",sans-serif;color:#e7edf4}
 .map-wrap.twin .twinbar{display:flex}.map-wrap.twin #ov{opacity:.35}.map-wrap.twin .follow,.map-wrap.twin .netbar,.map-wrap.twin #ov .train,.map-wrap.twin #ov .td{display:none}
 .twinbar input[type=range]{flex:1;min-width:80px;accent-color:#4c8dff}.twinbar .clk{font:600 15px var(--mono);min-width:48px}
 .twinbar .tag{background:#4c8dff;color:#fff;font:600 10.5px var(--mono);padding:2px 6px;border-radius:2px;letter-spacing:.4px}
-.twinbar button{border:1px solid #2d3948;background:#121821;color:#e7edf4;border-radius:3px;padding:3px 9px;font:500 12px "IBM Plex Sans",sans-serif;cursor:pointer}
+.twinbar button{border:1px solid #2d3948;background:#121821;color:#e7edf4;border-radius:3px;padding:3px 9px;font:500 12px "Inter",sans-serif;cursor:pointer}
 .twinbar select{background:#121821;color:#e7edf4;border:1px solid #2d3948;border-radius:3px;font-size:11.5px;padding:2px}
 .twinbar .st{font-size:11.5px;color:#9aa4ae;white-space:nowrap}.twinbar .st b{color:#ff4d4d}.twinbar .st b.ok{color:#3ddc84}
 .tw3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px}
@@ -125,19 +137,27 @@ button{font:inherit;color:inherit}
 .twform{display:grid;grid-template-columns:1.3fr .8fr .9fr;gap:6px;margin:8px 0}
 .twform label{font-size:10.5px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
 .twform select,.twform input{background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:3px;padding:4px 5px;font:12px var(--mono)}
+.twbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px}.twbtns .btn{justify-content:center;white-space:normal;text-align:center}
+.twmore,.twres details{margin-top:10px}.twmore>summary,.twres summary{cursor:pointer;font-size:12px;color:var(--accent);font-weight:600}
+.twsum{font-size:12px;margin-top:10px;line-height:1.45}
+.verdict{font-size:14px;font-weight:600;line-height:1.4;margin-bottom:10px;padding-left:10px;border-left:4px solid var(--ok)}
+.verdict.WATCH{border-color:var(--watch)}.verdict.ALERT{border-color:var(--alert)}.verdict.FAULT{border-color:var(--fault)}
+details.more>summary{list-style:none;cursor:pointer}details.more>summary::-webkit-details-marker{display:none}
+details.more>summary h4{margin:0}details.more>summary h4::after{content:"+";margin-left:auto;font-size:15px;color:var(--muted)}
+details.more[open]>summary h4{margin-bottom:10px}details.more[open]>summary h4::after{content:"–"}
 .twres .row{display:grid;grid-template-columns:1fr auto;gap:6px;padding:4px 0;border-bottom:1px solid var(--line);font-size:12px}
 .twres .row:last-child{border-bottom:0}.twres .c{color:var(--muted);font-size:11px}.twres .x{font-family:var(--mono);color:var(--alert);text-align:right}
-.netbar{display:flex;gap:10px;align-items:center;background:rgba(10,13,18,.85);border:1px solid #2d3948;border-radius:3px;padding:4px 9px;font:11px "IBM Plex Sans",sans-serif;color:#c9d2dc}
+.netbar{display:flex;gap:10px;align-items:center;background:rgba(10,13,18,.85);border:1px solid #2d3948;border-radius:3px;padding:4px 9px;font:11px "Inter",sans-serif;color:#c9d2dc}
 .netbar i{display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px solid #11161c;margin-right:4px;vertical-align:-1px}
 .svc .row{display:grid;grid-template-columns:44px 1fr auto;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:12.5px}
 .svc .row:last-child{border-bottom:0}.svc .tm{font-family:var(--mono)}.svc .late{color:var(--watch);font-family:var(--mono)}
 .svc .svk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
-.svc .svk div{background:var(--raised);border-radius:3px;padding:8px 10px;font:12px/1.35 "IBM Plex Sans",sans-serif}
+.svc .svk div{background:var(--raised);border-radius:3px;padding:8px 10px;font:12px/1.35 "Inter",sans-serif}
 .svc .svk b{display:block;font:600 20px/1.2 var(--mono);margin-bottom:2px}.svc .svk span{color:var(--muted);font-size:11px}
 .dis{padding:9px 14px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:18px 1fr;gap:8px;cursor:pointer}
 .dis:hover{background:var(--raised)}.dis .ic{color:#ffb020}.dis h5{margin:0 0 2px;font-size:12.5px;font-weight:600}
 .dis p{margin:0;color:var(--muted);font-size:11.5px;line-height:1.4}.dis .ln{display:inline-block;background:#0a2a6b;color:#fff;border-radius:2px;padding:0 4px;margin-right:3px;font:600 10.5px var(--mono)}
-.leaflet-container{font:11px "IBM Plex Sans",sans-serif}
+.leaflet-container{font:11px "Inter",sans-serif}
 .leaflet-control-attribution{background:rgba(10,13,18,.75)!important;color:#aab4c0!important}
 .leaflet-control-attribution a{color:#cfd8e3!important}
 .leaflet-bar a{background:#121821;color:#e7edf4;border-color:#2d3948}
@@ -166,6 +186,15 @@ button{font:inherit;color:inherit}
 .lamp.on{fill:#ff3b3b;animation:blink .7s steps(2) infinite}
 .sig-head{fill:#0b0f14;stroke:#6b7580}
 .sig-red{fill:#ff4040}.sig-green{fill:#30e07a}
+:root[data-theme="light"] .views button,:root[data-theme="light"] .follow button,:root[data-theme="light"] .netbar,:root[data-theme="light"] .twinbar{background:rgba(255,255,255,.96);border-color:#d2d2d2;color:#000;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+:root[data-theme="light"] .views button:hover,:root[data-theme="light"] .follow button.on{border-color:#eb0000;color:#eb0000}
+:root[data-theme="light"] .twinbar{border:2px solid #eb0000}:root[data-theme="light"] .twinbar .tag{background:#eb0000}
+:root[data-theme="light"] .twinbar button,:root[data-theme="light"] .twinbar select{background:#fff;color:#000;border-color:#d2d2d2}
+:root[data-theme="light"] .twinbar .st{color:#444}:root[data-theme="light"] .twinbar input[type=range]{accent-color:#eb0000}
+:root[data-theme="light"] .netbar span[style]{color:#444!important}
+:root[data-theme="light"] .btn.primary:hover{background:#c60018;border-color:#c60018}
+:root[data-theme="light"] .topbar{border-bottom:1px solid #e5e5e5;box-shadow:0 1px 0 #e5e5e5}
+:root[data-theme="light"] .kpi .v{font-weight:700}
 .train{pointer-events:none}
 .td{pointer-events:auto}
 .mapui{position:absolute;z-index:500;pointer-events:none}
@@ -174,18 +203,18 @@ button{font:inherit;color:inherit}
 .mapui.tr{right:10px;top:10px}
 .mapui.bl{left:10px;bottom:22px}
 .views,.follow{display:flex;gap:4px;flex-wrap:wrap}
-.views button,.follow button{border:1px solid #2d3948;background:rgba(10,13,18,.85);color:#e7edf4;border-radius:3px;padding:4px 9px;font:500 11.5px "IBM Plex Sans",sans-serif;cursor:pointer}
+.views button,.follow button{border:1px solid #2d3948;background:rgba(10,13,18,.85);color:#e7edf4;border-radius:3px;padding:4px 9px;font:500 11.5px "Inter",sans-serif;cursor:pointer}
 .views button:hover,.follow button:hover,.follow button.on{border-color:var(--accent)}
 .follow button{display:flex;align-items:center;gap:6px}
-.sbb{display:inline-block;background:#eb0000;color:#fff;font:700 10px "IBM Plex Sans",sans-serif;padding:1px 4px;border-radius:2px}
+.sbb{display:inline-block;background:#eb0000;color:#fff;font:700 10px "Inter",sans-serif;padding:1px 4px;border-radius:2px}
 .late{color:#ff6b6b}
-.board{width:232px;background:rgba(6,18,46,.92);border:1px solid #1d3263;border-radius:3px;color:#fff;font:12px "IBM Plex Sans",sans-serif;overflow:hidden}
+.board{width:232px;background:rgba(6,18,46,.92);border:1px solid #1d3263;border-radius:3px;color:#fff;font:12px "Inter",sans-serif;overflow:hidden}
 .board .bh{display:flex;justify-content:space-between;align-items:baseline;padding:6px 9px;background:#0a2a6b;font-weight:600}
 .board .bh small{font-weight:400;color:#9fb6e6;font-size:10.5px}
 .board .br{display:grid;grid-template-columns:40px 26px 1fr 18px 28px;gap:5px;align-items:center;padding:4px 9px;border-top:1px solid rgba(255,255,255,.08)}
 .board .tm{font:600 12px var(--mono)}.board .pf{text-align:center;font-weight:600}.board .dl{color:#ffd54a;font:600 11px var(--mono);text-align:right}
 .zones{display:flex;gap:6px;flex-wrap:wrap}
-.zones span{background:rgba(10,13,18,.85);border:1px solid #2d3948;border-radius:3px;padding:3px 8px;font:500 11px "IBM Plex Sans",sans-serif;color:#cfd8e3}
+.zones span{background:rgba(10,13,18,.85);border:1px solid #2d3948;border-radius:3px;padding:3px 8px;font:500 11px "Inter",sans-serif;color:#cfd8e3}
 .zones span.off{border-color:var(--fault);color:#ffb4b4}
 .td rect{fill:rgba(5,6,7,.92);stroke:#3a4048;stroke-width:1}
 .car{fill:none;stroke-linecap:butt;stroke-linejoin:round}
@@ -214,7 +243,7 @@ button{font:inherit;color:inherit}
 .legend i{display:inline-block;width:18px;height:4px;border-radius:2px}
 
 /* ---------- KPIs ---------- */
-.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .kpi{padding:12px 14px}
 .kpi .l{color:var(--muted);font-size:11.5px;display:flex;align-items:center;gap:7px}
 .kpi .v{font-size:24px;font-weight:650;margin-top:4px;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
@@ -320,21 +349,21 @@ table.t td{padding:8px 14px;border-bottom:1px solid var(--line)}
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4h12M2 8h12M2 12h12"/></svg>
   </button>
   <div class="brand">
-    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
-      <rect x="1" y="1" width="26" height="26" rx="4" fill="#0b0f14" stroke="#3a4552"/>
-      <rect x="9" y="4.5" width="10" height="15" rx="5" fill="#1c232c" stroke="#56616e"/>
-      <circle cx="14" cy="9.2" r="2.4" fill="#3a1717"/><circle cx="14" cy="14.8" r="2.4" fill="#2fe07a"/>
-      <path d="M14 19.5v3.5M5 23.5h18" stroke="#7d8a9b" stroke-width="1.6" stroke-linecap="round"/>
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+      <rect width="30" height="30" rx="3" fill="#eb0000"/>
+      <path d="M15 5.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M11 15.2l3 3 5.4-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
-    <div><b>Protego</b> <span class="hide-narrow">Maintenance Console</span></div>
+    <div><b>Protego</b> <span class="hide-narrow">Signalling maintenance</span></div>
   </div>
-  <div class="linepill"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 7h12M3 4v6M7 4v6M11 4v6"/></svg>Swiss rail network live · Seetal section monitored · 11 assets</div>
+  <div class="linepill hide-narrow">Seetal line · 11 monitored assets</div>
   <div class="spacer"></div>
   <span class="chip" id="liveChip"><span class="dot" id="liveDot"></span><span id="liveTxt">Connecting…</span></span>
   <span class="chip hide-narrow" id="linkChip" title="Datalogger uplinks"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 10a7 7 0 0 1 10 0M4 12a4 4 0 0 1 6 0"/><circle cx="7" cy="13" r=".8" fill="currentColor"/></svg><span id="linkTxt">–</span></span>
   <span class="chip hide-narrow mono" id="clock">--:--:--</span>
+  <button class="btn primary" id="guideBtn" title="How to use Protego"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="8" cy="8" r="6.5"/><path d="M6.2 6.2a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.6"/><circle cx="8" cy="11.8" r=".5" fill="currentColor"/></svg>Guide</button>
   <div class="menu">
-    <button class="btn" id="scnBtn"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 1v3M7 10v3M1 7h3M10 7h3"/><circle cx="7" cy="7" r="2.5"/></svg>Scenarios</button>
+    <button class="btn" id="scnBtn"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 1v3M7 10v3M1 7h3M10 7h3"/><circle cx="7" cy="7" r="2.5"/></svg>Demo</button>
     <div class="menu-pop" id="scnPop">
       <div class="hd">Inject a scenario (demo)</div>
       <button data-scn="obstruct" data-target="PM-102"><span>🪨</span><span>Obstruct point PM-102<small>A ballast stone jams the Baldegg crossing-loop points</small></span></button>
@@ -347,6 +376,7 @@ table.t td{padding:8px 14px;border-bottom:1px solid var(--line)}
   </button>
 </header>
 
+<div id="guide" class="guide" hidden><div class="ghole" id="ghole"></div><div class="gcard" id="gcard" role="dialog" aria-label="Guide"></div></div>
 <div class="app">
   <aside class="sidebar" id="sidebar">
     <div class="side-top">
@@ -361,22 +391,16 @@ table.t td{padding:8px 14px;border-bottom:1px solid var(--line)}
   <main class="center">
     <section class="card">
       <div class="card-hd">
-        <h2>Swiss rail network</h2><span class="sub hide-narrow" id="mimicSub">live SBB open data · positions estimated</span>
-        <div class="legend">
-          <span><i style="background:var(--track)"></i>Free</span>
-          <span><i style="background:var(--track-route)"></i>Route set</span>
-          <span><i style="background:var(--track-occ)"></i>Occupied</span>
-          <span><i style="background:var(--watch)"></i>Point moving</span>
-        </div>
+        <h2>Swiss rail network</h2><span class="sub hide-narrow" id="mimicSub">every train in Switzerland, live · positions estimated</span>
       </div>
       <div class="map-wrap">
         <div id="map"></div>
         <canvas id="net" aria-label="Estimated positions of all Swiss trains"></canvas>
         <svg id="ov" role="img" aria-label="Live line on aerial imagery"></svg>
-        <div class="mapui tl"><div class="views" id="views"><button data-v="ch">Switzerland</button><button data-v="line">Seetal line</button><button data-v="baldegg">Baldegg</button><button data-v="hochdorf">Hochdorf</button><button data-v="lcs">Level crossings</button><button data-v="eschenbach">Eschenbach</button></div>
+        <div class="mapui tl"><div class="views" id="views"><button data-v="ch">Switzerland</button><button data-v="line">Seetal line</button><button data-v="hochdorf">Hochdorf</button></div>
           <div class="follow" id="follow"></div><div class="netbar" id="netbar">loading Swiss network…</div></div>
         <div class="mapui tr board" id="board"></div>
-        <div class="mapui bl zones" id="zones"></div>
+        <div class="mapui bl zones" id="zones" style="display:none"></div>
         <div class="ntip" id="ntip"></div>
         <div class="twinbar" id="twinbar"></div>
       </div>
@@ -388,8 +412,8 @@ table.t td{padding:8px 14px;border-bottom:1px solid var(--line)}
       <div class="card kpi"><div class="l">Trains running in CH</div><div class="v" id="kNet">–</div><div class="s" id="kNetS">real timetable + live delay</div></div>
       <div class="card kpi"><div class="l">Service at risk</div><div class="v" id="kRisk">–</div><div class="s" id="kRiskS">real trains over assets in alert</div></div>
       <div class="card kpi" style="display:none"><div class="l">Trains on Seetal</div><div class="v" id="kTrains">–</div><div class="s" id="kTrainsS">–</div></div>
-      <div class="card kpi"><div class="l">Operations · last hour</div><div class="v" id="kOps">–</div><div class="s" id="kOpsS">point throws and barrier cycles</div></div>
-      <div class="card kpi"><div class="l">Data links</div><div class="v" id="kLinks">–</div><div class="s" id="kLinksS">–</div></div>
+      <div class="card kpi" style="display:none"><div class="l">Operations · last hour</div><div class="v" id="kOps">–</div><div class="s" id="kOpsS">point throws and barrier cycles</div></div>
+      <div class="card kpi" style="display:none"><div class="l">Data links</div><div class="v" id="kLinks">–</div><div class="s" id="kLinksS">–</div></div>
     </section>
 
     <section class="card console">
@@ -434,7 +458,7 @@ const ICON={
 const STATUS_COL={OK:"var(--ok)",WATCH:"var(--watch)",ALERT:"var(--alert)",FAULT:"var(--fault)"};
 
 /* ================================================================ state */
-const S={layout:null,state:null,stateAt:0,fleet:null,links:[],wos:[],sel:null,detail:null,ops:{},
+const S={openSec:new Set(),layout:null,state:null,stateAt:0,fleet:null,links:[],wos:[],sel:null,detail:null,ops:{},
   opsCount:0,evFilter:"all",sideFilter:"all",q:"",lcBase:{},secCount:0,connected:false,lastMsg:0};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -445,9 +469,9 @@ const NS="http://www.w3.org/2000/svg";
 function el(tag,attrs={},parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
 
 /* ================================================================ theme & chrome */
-try{const t=localStorage.getItem("protego-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
+try{const t=localStorage.getItem("protego-theme-v2");if(t)document.documentElement.dataset.theme=t}catch(e){}
 $("#themeBtn").onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==="light"?"dark":"light";
-  try{localStorage.setItem("protego-theme",d.dataset.theme)}catch(e){};if(S.detail)renderInspector()};
+  try{localStorage.setItem("protego-theme-v2",d.dataset.theme)}catch(e){};if(S.detail)renderInspector()};
 $("#menuBtn").onclick=()=>$("#sidebar").classList.toggle("open");
 $("#scnBtn").onclick=e=>{e.stopPropagation();$("#scnPop").classList.toggle("open")};
 document.addEventListener("click",()=>$("#scnPop").classList.remove("open"));
@@ -762,7 +786,7 @@ function drawNet(){
     if(q.x<-20||q.y<-20||q.x>W+20||q.y>H+20)continue;const r=z<10?6:8;
     c.beginPath();c.moveTo(q.x,q.y-r*1.1);c.lineTo(q.x+r,q.y+r*.75);c.lineTo(q.x-r,q.y+r*.75);c.closePath();
     c.fillStyle="#ffb020";c.strokeStyle="#11161c";c.lineWidth=1.5;c.fill();c.stroke();
-    c.fillStyle="#11161c";c.font=`700 ${r+2}px IBM Plex Sans,sans-serif`;c.textAlign="center";c.fillText("!",q.x,q.y+r*.6)}
+    c.fillStyle="#11161c";c.font=`700 ${r+2}px Inter,sans-serif`;c.textAlign="center";c.fillText("!",q.x,q.y+r*.6)}
   const big=z>=13,boxes=[];
   if(tw)drawClosure(c);
   const list=tw?[...TWIN.trains].sort((a,b)=>!!a.cause-!!b.cause):NET.trains;
@@ -823,7 +847,7 @@ function renderRisk(){const sv=S.service;if(!sv)return;const r=sv.at_risk;
 const TWIN={active:false,sc:null,t:0,playing:false,speed:60,trains:[],ft:0,ft2:0,busy:false,last:0,closed:false,seq:0};
 const fmtHM=t=>new Date(t*1000).toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit",hour12:false});
 const dayWord=t=>{const d=new Date(t*1000),n=new Date();const k=Math.round((new Date(d.toDateString())-new Date(n.toDateString()))/864e5);return k===0?"today":k===1?"tomorrow":d.toLocaleDateString("en-GB",{weekday:"short"})};
-function twinCol(t){if(!t.cause)return "#7f8a96";if(t.held)return "#ff4d4d";const m=t.extra/60;return m<1?"#3ddc84":m<6?"#ffd54a":m<16?"#ff9f43":"#ff4d4d"}
+function twinCol(t){if(!t.cause)return "#ffffff";if(t.held)return "#ff4d4d";const m=t.extra/60;return m<1?"#3ddc84":m<6?"#ffd54a":m<16?"#ff9f43":"#ff4d4d"}
 function twinU(){return TWIN.ft2>TWIN.ft?Math.max(0,Math.min(1.2,(TWIN.t-TWIN.ft)/(TWIN.ft2-TWIN.ft))):0}
 function twinTick(){
   const now=performance.now(),dt=Math.min(.25,(now-(TWIN.last||now))/1000);TWIN.last=now;
@@ -844,7 +868,7 @@ function drawClosure(c){const sc=TWIN.sc;if(!sc||!sc.asset_ll)return;const q=map
   const closed=TWIN.t>=sc.start&&TWIN.t<sc.end;
   c.beginPath();c.arc(q.x,q.y,11,0,7);c.fillStyle=closed?"#ff4d4d":"rgba(61,220,132,.25)";c.strokeStyle=closed?"#fff":"#3ddc84";c.lineWidth=2;c.fill();c.stroke();
   if(closed){c.fillStyle="#fff";c.fillRect(q.x-6,q.y-2,12,4)}
-  c.font="600 11px IBM Plex Sans,sans-serif";c.textAlign="left";c.fillStyle=closed?"#ff8080":"#3ddc84";
+  c.font="600 11px Inter,sans-serif";c.textAlign="left";c.fillStyle=closed?"#ff8080":"#3ddc84";
   c.fillText(`${sc.asset_id} ${closed?(sc.kind==="failure"?"failed · track closed":"work in progress · track closed"):TWIN.t<sc.start?"closes "+fmtHM(sc.start):"reopened "+fmtHM(sc.end)}`,q.x+15,q.y+4)}
 function renderTwinbar(full=true){const sc=TWIN.sc,el_=$("#twinbar");if(!sc)return;
   if(full||!el_.firstChild){
@@ -867,25 +891,28 @@ async function loadPlan(){const id=S.sel;if(!id)return;const f=twForm(id);
     const d=r.ok?await r.json():{error:(await r.json()).detail||"unavailable"};if(id!==S.sel)return;
     d.asset_id=id;S.twinPlan=d;if(!f.minutes&&d.minutes)f.minutes=d.minutes;if(!f.start&&d.best)f.start=d.best.start;renderTwin()}catch(e){}}
 function twForm(id){S.twinForm=S.twinForm&&S.twinForm.id===id?S.twinForm:{id,kind:"planned",minutes:null,start:null,res:null};return S.twinForm}
-function renderTwin(){const box=$("#twin");if(!box)return;box.innerHTML=`<h4>Digital twin · what if we intervene?</h4>`+twinHTML();bindTwin()}
+function renderTwin(){const box=$("#twin");if(!box)return;box.innerHTML=`<h4>When to intervene</h4>`+twinHTML();bindTwin()}
 function twinHTML(){const d=S.twinPlan,f=S.twinForm;
   if(!d||d.asset_id!==S.sel)return '<div class="muted">Playing the real service forward…</div>';
   if(d.error)return `<div class="muted">${esc(d.error)}</div>`;
   if(!d.linked)return '<div class="muted">No real train runs over this asset.</div>';
   const b=d.best,nw=d.now,fl=d.failure_now,bestNow=b&&Math.abs(b.start-nw.start)<60;
-  let h=`<div class="tw3"><div class="${bestNow?"best":""}">Planned work now<b>${nw.delay_min}′</b><i>${nw.trains_held} trains held, ${nw.trains_knock_on} knock-on</i></div>
-    <div class="${bestNow?"":"best"}">Best slot · ${b?dayWord(b.start)+" "+fmtHM(b.start):"–"}<b>${b?Math.round(b.delay_min)+"′":"–"}</b><i>${b?`${b.trains_held} trains held · ${(b.p_fail_before*100).toFixed(1)}% risk it fails first`:""}</i></div>
-    <div>If it fails now<b style="color:var(--alert)">${fl.delay_min}′</b><i>${fl.trains_held} held, ${fl.trains_knock_on} knock-on · ${d.mttr_min} min to restore</i></div></div>`;
   const saved=Math.round(nw.delay_min-(b?b.cost_min:0));
-  h+=`<div class="twrec">${bestNow?`<b>Intervene now.</b> Waiting costs more than the work: ${d.status==="FAULT"?"the asset is already failing":"the risk of a failure first outweighs a quieter slot"}.`:
-    `<b>Schedule the ${d.minutes}-min work ${dayWord(b.start)} at ${fmtHM(b.start)}.</b> It saves ~${saved}′ of train delay compared with now; the expected cost of waiting is ${Math.round(b.risk_min)}′ (${(b.p_fail_before*100).toFixed(1)}% chance the asset fails first${d.rul_days!=null?`, RUL ${Math.round(d.rul_days)} d`:""}).`}</div>`;
-  h+=twChart(d)+`<div class="muted" style="font-size:10.5px;display:flex;justify-content:space-between"><span>train delay if the work starts at…</span><span>next 24 h · click to pick</span></div>`;
-  h+=`<div class="twform"><label>Scenario<select id="twkind"><option value="planned" ${f.kind==="planned"?"selected":""}>Planned work</option><option value="failure" ${f.kind==="failure"?"selected":""}>Failure</option></select></label>
+  let h=`<div class="twrec">${bestNow?`<b>Intervene now.</b> ${d.status==="FAULT"?"The asset is already failing":"The risk of a failure outweighs waiting for a quieter time"}.`:
+    `<b>Best time: ${dayWord(b.start)} at ${fmtHM(b.start)}.</b> The ${d.minutes}-minute work then delays ${b.trains_held?b.trains_held+" trains":"no train"}; doing it now would cost ~${saved}′ of train delay.`}</div>`;
+  h+=`<div class="tw3"><div class="${bestNow?"best":""}">Work now<b>${nw.delay_min}′</b><i>${nw.trains_held} trains wait</i></div>
+    <div class="${bestNow?"":"best"}">${b?dayWord(b.start)+" "+fmtHM(b.start):"–"}<b>${b?Math.round(b.delay_min)+"′":"–"}</b><i>${b?`${(b.p_fail_before*100).toFixed(0)}% risk it breaks first`:""}</i></div>
+    <div>If it breaks now<b style="color:var(--fault)">${fl.delay_min}′</b><i>${fl.trains_held} trains wait</i></div></div>
+    <div class="muted" style="font-size:11px;margin:-2px 0 8px">′ = minutes of delay added up over all the trains affected.</div>`;
+  h+=`<div class="twbtns"><button class="btn primary" id="twplayBest">▶ Show the recommended plan</button><button class="btn" id="twplayFail">▶ Show a failure now</button></div>`;
+  if(f.res)h+=twResHTML(f.res);
+  h+=`<details class="twmore"${S.openSec.has("twmore")?" open":""}><summary>Try another time or duration</summary>`+twChart(d)+
+    `<div class="muted" style="font-size:10.5px;display:flex;justify-content:space-between"><span>delay if the work starts at… (red: risk of failing first)</span><span>click a bar</span></div>
+    <div class="twform"><label>Scenario<select id="twkind"><option value="planned" ${f.kind==="planned"?"selected":""}>Planned work</option><option value="failure" ${f.kind==="failure"?"selected":""}>Failure</option></select></label>
     <label>Minutes<input id="twmin" type="number" min="5" max="600" step="5" value="${f.kind==="failure"?d.mttr_min:(f.minutes||d.minutes)}"></label>
     <label>Start<input id="twstart" type="time" value="${fmtHM(f.start||nw.start)}"></label></div>
-    <button class="btn primary" id="twrun" style="width:100%;justify-content:center">Play it on the map</button>`;
-  if(f.res)h+=twResHTML(f.res);
-  h+=`<div class="muted" style="font-size:10.5px;margin-top:8px">Starts from the real timetable and live delays. Held trains wait at the last station, pass ${3} min apart, recover 5 % of running time; a late vehicle delays its next trip. Durations, recovery and failure risk are planning assumptions.</div>`;
+    <button class="btn" id="twrun" style="width:100%;justify-content:center">▶ Show it on the map</button>
+    <div class="muted" style="font-size:10.5px;margin-top:8px">Starts from the real timetable and live delays. Trains wait at the last station, pass 3 min apart after reopening, recover 5 % of running time; a late train delays the vehicle's next trip. Durations and failure risk are planning assumptions.</div></details>`;
   return h}
 function twChart(d){const sl=d.slots;if(!sl||!sl.length)return "";const W=300,H=64,n=sl.length,bw=W/n;
   const mx=Math.max(30,...sl.map(s=>s.cost_min)),y=v=>H-14-Math.sqrt(v/mx)*(H-18);
@@ -895,10 +922,9 @@ function twChart(d){const sl=d.slots;if(!sl||!sl.length)return "";const W=300,H=
     const dt=new Date(s.start*1000);if(dt.getMinutes()<10&&dt.getHours()%6===0)g+=`<text x="${x.toFixed(1)}" y="${H-2}" font-size="9" fill="var(--muted)" font-family="IBM Plex Mono">${fmtHM(s.start)}</text>`});
   return `<svg class="twchart" id="twchart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g}<line x1="0" x2="${W}" y1="${H-14}" y2="${H-14}" stroke="var(--line2)"/></svg>`}
 function twResHTML(r){const fl=r.trains;
-  let h=`<div class="twres" style="margin-top:10px"><div style="font-size:12px;margin-bottom:4px"><b>${r.kind==="failure"?"Failure":"Work"} ${fmtHM(r.start)}–${fmtHM(r.end)}:</b> ${r.trains_held} trains held (${r.wait_min}′ waiting), ${r.trains_knock_on} delayed by a late vehicle, <b>${r.delay_min}′</b> extra delay at destination.</div>`;
-  h+=fl.slice(0,12).map(t=>`<div class="row"><span>${esc(t.label)} → ${esc(t.to)}<br><span class="c">${t.cause==="held"?`waits ${Math.round(t.held_min)}′ at ${esc(t.held_at)} from ${fmtHM(t.held_from)}`:"late vehicle from the previous trip"}</span></span><span class="x">${t.extra_end_min>0?"+"+Math.round(t.extra_end_min)+"′":"0′"}</span></div>`).join("")||'<div class="muted">No train affected: the track is free in this window.</div>';
-  if(fl.length>12)h+=`<div class="muted" style="font-size:11px">+ ${fl.length-12} more</div>`;
-  return h+"</div>"}
+  let h=`<div class="twres"><div class="twsum"><b>${r.kind==="failure"?"Failure":"Work"} ${fmtHM(r.start)}–${fmtHM(r.end)}</b> · ${r.trains_held} trains wait, ${r.trains_knock_on} more late because their train arrives late · <b>${r.delay_min}′</b> in total</div>`;
+  h+=`<details${S.openSec.has("twlist")?" open":""} data-k="twlist"><summary>Affected trains (${fl.length})</summary>`+(fl.map(t=>`<div class="row"><span>${esc(t.label)} → ${esc(t.to)}<br><span class="c">${t.cause==="held"?`waits ${Math.round(t.held_min)}′ at ${esc(t.held_at)} from ${fmtHM(t.held_from)}`:"its train arrives late from the previous trip"}</span></span><span class="x">${t.extra_end_min>0?"+"+Math.round(t.extra_end_min)+"′":"0′"}</span></div>`).join("")||'<div class="muted">No train affected: the track is free in this window.</div>');
+  return h+"</details></div>"}
 function bindTwin(){const f=S.twinForm,d=S.twinPlan;if(!f||!d||d.error||!d.linked)return;
   const k=$("#twkind"),m=$("#twmin"),st=$("#twstart"),ch=$("#twchart");
   if(k)k.onchange=()=>{f.kind=k.value;renderTwin()};
@@ -906,18 +932,58 @@ function bindTwin(){const f=S.twinForm,d=S.twinPlan;if(!f||!d||d.error||!d.linke
   if(st)st.onchange=()=>{const [hh,mm]=st.value.split(":").map(Number),n=new Date(),t=new Date();t.setHours(hh,mm,0,0);if(t<n-60000)t.setDate(t.getDate()+1);f.start=t/1000};
   if(ch)ch.onclick=e=>{const r=ch.getBoundingClientRect(),i=Math.floor((e.clientX-r.left)/r.width*d.slots.length);const s=d.slots[Math.max(0,Math.min(d.slots.length-1,i))];
     f.start=s.start;f.kind="planned";renderTwin()};
-  const b=$("#twrun");if(b)b.onclick=async()=>{b.disabled=true;b.innerHTML='<span class="spin"></span> Simulating…';
-    const minutes=+($("#twmin")||{}).value||null,start=f.start&&f.start>Date.now()/1000-120?f.start:Date.now()/1000;
+  document.querySelectorAll("#twin details").forEach(x=>x.ontoggle=()=>{const k=x.dataset.k||"twmore";x.open?S.openSec.add(k):S.openSec.delete(k)});
+  const run=async(btn,kind,start,minutes)=>{btn.disabled=true;const old=btn.innerHTML;btn.innerHTML='<span class="spin"></span> Simulating…';
     try{const r=await fetch("/api/v1/twin/scenarios",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({asset_id:S.sel,kind:f.kind,start,minutes})});const sc=await r.json();
+        body:JSON.stringify({asset_id:S.sel,kind,start,minutes})});const sc=await r.json();
       if(!r.ok)throw new Error(sc.detail||"failed");
       f.res=sc;TWIN.sc=sc;TWIN.t=sc.play_from;TWIN.ft=TWIN.ft2=0;TWIN.trains=[];TWIN.active=true;TWIN.playing=true;TWIN.last=0;
       NET.follow=null;follow=null;renderFollow();$(".map-wrap").classList.add("twin");renderTwinbar();twinFetch();
       map.flyToBounds(VIEWS.line,{paddingTopLeft:[0,70],paddingBottomRight:[240,50],duration:.8});
       document.querySelector(".map-wrap").scrollIntoView({behavior:"smooth",block:"nearest"})}
-    catch(e){toast("info","Digital twin",e.message)}
-    renderTwin()}}
+    catch(e){toast("info","Digital twin",e.message);btn.innerHTML=old;btn.disabled=false}
+    renderTwin()};
+  const pb=$("#twplayBest");if(pb)pb.onclick=()=>run(pb,"planned",d.best?d.best.start:Date.now()/1000,d.minutes);
+  const pf=$("#twplayFail");if(pf)pf.onclick=()=>run(pf,"failure",Date.now()/1000,d.mttr_min);
+  const b=$("#twrun");if(b)b.onclick=()=>run(b,f.kind,f.start&&f.start>Date.now()/1000-120?f.start:Date.now()/1000,+($("#twmin")||{}).value||null)}
 
+/* ================================================================ guide */
+const GUIDE=[
+ {t:"What Protego does",h:`Protego watches the signalling equipment of a railway line (points, track circuits, level crossings) and tells maintenance <b>what is going to break, when, and what it would cost the trains</b>.<br><br>
+   <span class="gk"><i class="gr"></i>Real</span> every train in Switzerland, its live delay, rail disruptions, the track and the aerial imagery.<br>
+   <span class="gk"><i class="gs"></i>Simulated</span> the sensors on the 11 assets of the Seetal line, because that data is never public.`},
+ {sel:".map-wrap",t:"1 · The map",h:`Every dot is a <b>real train</b>, coloured by its live delay: <span style="color:#00973b">●</span> on time, <span style="color:#c88a00">●</span> 3–5′, <span style="color:#e84e10">●</span> 6–15′, <span style="color:#eb0000">●</span> more than 15′. Positions are estimated from the timetable.<br><br>
+   Press <b>Seetal line</b> to zoom on the monitored section: tracks turn <span style="color:#eb0000">red</span> when a train occupies them, <span style="color:#00973b">green</span> when a route is set.`},
+ {sel:"#sidebar",t:"2 · The equipment",h:`The 11 monitored assets and their status:<br><span class="pill OK">OK</span> healthy · <span class="pill WATCH">WATCH</span> drifting · <span class="pill ALERT">ALERT</span> close to its limit · <span class="pill FAULT">FAULT</span> failed.<br><br>The bar under each one is its <b>health</b>: 100 means as good as new.`},
+ {sel:".kpis",t:"3 · How bad is today?",h:`<b>Open alarms</b> counts the assets in ALERT or FAULT. <b>Service at risk</b> counts the real trains per day that run over them: if one of those assets fails, those are the trains that stop.`},
+ {sel:"#inspector",pre:()=>{if(!S.sel&&S.fleet&&S.fleet.assets.length)select(S.fleet.assets[0].asset_id)},t:"4 · Open an asset",h:`Click any asset (in the list or on the map). The first sentence says what is wrong and <b>how many days it has left</b> before it reaches its fault limit. The lines below are the measurements behind that verdict.<br><br>Technical details (live signal, 30-day trend, trains over it) are folded: open them with <b>+</b>.`},
+ {sel:"#twin",t:"5 · Decide when to intervene",h:`The <b>digital twin</b> replays today's real trains with the track closed for the repair, and compares three choices: <b>work now</b>, <b>the best time in the next 24 h</b>, and <b>waiting until it breaks</b>. The numbers are minutes of delay, added up over all the trains affected.<br><br>Press <b>Show the recommended plan</b> to watch it on the map with a time slider.`},
+ {sel:"#twin .verdict, .isec .verdict",alt:"#inspector",t:"6 · Act",h:`<b>Dispatch maintenance</b> opens a work order. After the repair Protego watches the next operations and confirms the fix by itself.<br><br>Below the map: the event log, live <b>rail disruptions</b> in Switzerland and the <b>work orders</b>. The <b>Demo</b> menu injects a fault to see the whole chain react.`},
+];
+const G={i:0};
+function guideOpen(i=0){G.i=i;$("#guide").hidden=false;guideShow()}
+function guideClose(){$("#guide").hidden=true;try{localStorage.setItem("protego-guide-seen","1")}catch(e){}}
+function guideShow(){const st=GUIDE[G.i];if(st.pre)st.pre();
+  setTimeout(()=>{let el_=st.sel&&(document.querySelector(st.sel)||(st.alt&&document.querySelector(st.alt)));
+    if(st.sel==="#twin .verdict, .isec .verdict")el_=document.querySelector("#dispatch")||document.querySelector(".verdict")||document.querySelector("#inspector");
+    const hole=$("#ghole"),card=$("#gcard"),W=innerWidth,H=innerHeight;
+    if(el_){el_.scrollIntoView({block:"nearest"});const r=el_.getBoundingClientRect(),p=6;
+      Object.assign(hole.style,{display:"block",left:r.left-p+"px",top:r.top-p+"px",width:r.width+2*p+"px",height:r.height+2*p+"px"});
+      const cw=360,ch=card.offsetHeight||260;let x=r.right+16,y=r.top;
+      if(x+cw>W-10)x=r.left-cw-16;if(x<10){x=Math.max(10,Math.min(W-cw-10,r.left));y=r.bottom+16;if(y+ch>H-10)y=Math.max(10,r.top-ch-16)}
+      y=Math.max(10,Math.min(H-ch-10,y));card.style.left=x+"px";card.style.top=y+"px";card.classList.remove("center")}
+    else{hole.style.display="none";card.classList.add("center");card.style.left="";card.style.top=""}
+  },st.pre?500:0);
+  $("#gcard").innerHTML=`<div class="gstep">${G.i===0?"Guide":`Step ${G.i} of ${GUIDE.length-1}`}</div><h3>${st.t}</h3><div class="gbody">${st.h}</div>
+    <div class="gnav"><button class="btn" id="gskip">${G.i===GUIDE.length-1?"Close":"Skip"}</button><span style="flex:1"></span>
+    ${G.i?'<button class="btn" id="gprev">Back</button>':""}<button class="btn primary" id="gnext">${G.i===0?"Show me how":G.i===GUIDE.length-1?"Done":"Next"}</button></div>
+    <div class="gdots">${GUIDE.map((_,k)=>`<i class="${k===G.i?"on":""}"></i>`).join("")}</div>`;
+  $("#gskip").onclick=guideClose;$("#gnext").onclick=()=>G.i<GUIDE.length-1?(G.i++,guideShow()):guideClose();
+  const pv=$("#gprev");if(pv)pv.onclick=()=>{G.i--;guideShow()}}
+$("#guideBtn").onclick=()=>guideOpen(0);
+document.addEventListener("keydown",e=>{if($("#guide").hidden)return;if(e.key==="Escape")guideClose();
+  if(e.key==="ArrowRight"&&G.i<GUIDE.length-1){G.i++;guideShow()}if(e.key==="ArrowLeft"&&G.i>0){G.i--;guideShow()}});
+addEventListener("resize",()=>{if(!$("#guide").hidden)guideShow()});
 /* ================================================================ sidebar & tags */
 function renderSidebar(){
   const f=S.fleet;if(!f)return;
@@ -1020,7 +1086,7 @@ async function loadDetail(){
 }
 async function loadSvc(){const id=S.sel;if(!id)return;
   try{const d=await (await fetch("/api/v1/assets/"+encodeURIComponent(id)+"/service")).json();if(id!==S.sel)return;
-    d.asset_id=id;S.svcDetail=d;const box=$("#svc");if(box)box.innerHTML="<h4>Real service over this asset</h4>"+svcHTML(d)}catch(e){}}
+    d.asset_id=id;S.svcDetail=d;const box=$("#svc");if(box)box.innerHTML=svcHTML(d)}catch(e){}}
 function svcHTML(d){
   if(!d.available)return '<div class="muted">Swiss timetable not loaded (run tools/build_rail.py).</div>';
   const f=d.if_fails_now,hm=t=>new Date(t*1000).toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit",hour12:false});
@@ -1037,6 +1103,12 @@ function gaugeSVG(h,status){
    <circle cx="46" cy="46" r="${R}" fill="none" stroke="${css(STATUS_COL[status].slice(4,-1))}" stroke-width="8" stroke-linecap="round"
     stroke-dasharray="${(C*v/100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 46 46)"/></svg>`;
 }
+function more(k,title,body){return `<details class="isec more" data-k="${k}"${S.openSec.has(k)?" open":""}><summary><h4>${title}</h4></summary>${body}</details>`}
+function plainStatus(a){const r=a.rul_days;
+  if(a.status==="FAULT")return "Not working properly: it already failed an operation. Repair it now.";
+  if(a.status==="ALERT")return r!=null?`Wearing out: it reaches its fault limit in about ${Math.max(1,Math.round(r))} days. Plan an intervention.`:"Beyond its alert limit. Plan an intervention.";
+  if(a.status==="WATCH")return (a.reasons||[]).some(x=>/awaiting|commissioning/.test(x))?"Just repaired or new: checking the next operations.":r!=null?`Slowly drifting: fault limit in about ${Math.round(r)} days. Keep an eye on it.`:"Something to keep an eye on.";
+  return "Healthy. Nothing to do."}
 function renderInspector(){
   const a=S.detail;if(!a)return;
   const open=(a.workorders||[]).find(w=>w.state!=="closed");
@@ -1050,38 +1122,38 @@ function renderInspector(){
   h+=`<div class="isec"><div class="healthrow"><div class="gauge">${gaugeSVG(a.health,a.status)}<div class="n">${a.health==null?"–":Math.round(a.health)}<small>health</small></div></div>
     <div class="facts"><div><span class="muted">Remaining useful life</span><br><b style="color:${rul!=null&&rul<14?"var(--alert)":"inherit"}">${rul==null?"no degradation trend":rul<1?"< 1 day":Math.round(rul)+" days"}</b>${rul!=null?' <span class="muted">to fault limit</span>':""}</div>
     <div><span class="muted">Last operation</span><br><b class="mono" style="font-size:13px">${a.last_ts?dshort(a.last_ts):"–"}</b></div></div></div></div>`;
-  // diagnosis + action
-  h+=`<div class="isec"><h4>Diagnosis</h4>`;
+  // in one sentence
+  h+=`<div class="isec"><div class="verdict ${a.status}">${esc(plainStatus(a))}</div>`;
   h+=(a.reasons&&a.reasons.length?a.reasons:["All monitored features within limits"]).map(r=>
     `<div class="reason"><i style="background:${a.reasons&&a.reasons.length?col:"var(--ok)"}"></i><span>${esc(r)}</span></div>`).join("");
   if(open)h+=`<button class="btn" disabled style="width:100%;justify-content:center;margin-top:6px"><span class="spin"></span>${esc(open.id)} · team on the way</button>`;
-  else if(a.status==="ALERT"||a.status==="FAULT")h+=`<button class="btn primary" id="dispatch" style="width:100%;justify-content:center;margin-top:6px">Dispatch maintenance</button>`;
+  else if(a.status==="ALERT"||a.status==="FAULT")h+=`<button class="btn primary" id="dispatch" style="width:100%;justify-content:center;margin-top:6px">Dispatch maintenance now</button>`;
   else if(a.status==="WATCH"&&!(a.reasons||[]).some(r=>/awaiting|commissioning/.test(r)))h+=`<button class="btn" id="dispatch" style="width:100%;justify-content:center;margin-top:6px">Schedule inspection</button>`;
   h+=`</div>`;
-  h+=`<div class="isec" id="twin"><h4>Digital twin · what if we intervene?</h4>${S.twinPlan&&S.twinPlan.asset_id===a.asset_id&&S.twinForm&&S.twinForm.id===a.asset_id?twinHTML():'<div class="muted">Playing the real service forward…</div>'}</div>`;
-  h+=`<div class="isec svc" id="svc"><h4>Real service over this asset</h4>${S.svcDetail&&S.svcDetail.asset_id===a.asset_id?svcHTML(S.svcDetail):'<div class="muted">loading live timetable…</div>'}</div>`;
-  // live signal
+  h+=`<div class="isec" id="twin"><h4>When to intervene</h4>${S.twinPlan&&S.twinPlan.asset_id===a.asset_id&&S.twinForm&&S.twinForm.id===a.asset_id?twinHTML():'<div class="muted">Playing the real service forward…</div>'}</div>`;
+  // details, folded
+  h+=more("svc","Real trains over this asset",`<div class="svc" id="svc">${S.svcDetail&&S.svcDetail.asset_id===a.asset_id?svcHTML(S.svcDetail):'<div class="muted">loading live timetable…</div>'}</div>`);
   if(a.kind==="point_machine"){
-    h+=`<div class="isec"><h4>Motor current <span class="livepill" id="livepill">LIVE</span><span class="muted" id="curveWhen" style="margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400"></span></h4>
-      <canvas class="scope" id="scope"></canvas><div class="stats" id="cstats"></div>
-      <div class="muted" style="font-size:11.5px;margin-top:7px">Green: latest throw · grey dashed: commissioning signature. Raw curves stream only while this panel is open.</div></div>`;
+    h+=more("live",`Motor current <span class="livepill" id="livepill">LIVE</span><span class="muted" id="curveWhen" style="margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400"></span>`,
+      `<canvas class="scope" id="scope"></canvas><div class="stats" id="cstats"></div>
+      <div class="muted" style="font-size:11.5px;margin-top:7px">Green: latest throw · grey dashed: commissioning signature. Raw curves stream only while this panel is open.</div>`);
   } else if(a.kind==="track_circuit"){
-    h+=`<div class="isec"><h4>Relay-end voltage <span class="livepill">LIVE</span></h4><div id="tclive"></div></div>`;
+    h+=more("live",`Relay-end voltage <span class="livepill">LIVE</span>`,`<div id="tclive"></div>`);
   } else {
-    h+=`<div class="isec"><h4>Barrier &amp; backup battery <span class="livepill">LIVE</span></h4><div id="lclive"></div></div>`;
+    h+=more("live",`Barrier &amp; backup battery <span class="livepill">LIVE</span>`,`<div id="lclive"></div>`);
   }
-  // trends
-  h+=`<div class="isec"><h4>30-day trend</h4>`;
+  let tr="";
   for(const [k,f] of Object.entries(a.features||{})){
     const dpct=f.recent!=null?((f.recent-f.baseline)/f.baseline*100):null;
-    h+=`<div class="trend-hd"><b>${esc(f.label)}</b><span class="mono muted">${f.recent!=null?f.recent.toFixed(2):"–"} ${esc(f.unit)}${dpct!=null?` (${dpct>=0?"+":""}${dpct.toFixed(0)}%)`:""}</span></div>
+    tr+=`<div class="trend-hd"><b>${esc(f.label)}</b><span class="mono muted">${f.recent!=null?f.recent.toFixed(2):"–"} ${esc(f.unit)}${dpct!=null?` (${dpct>=0?"+":""}${dpct.toFixed(0)}%)`:""}</span></div>
       <canvas class="trend" data-f="${esc(k)}"></canvas>`;
   }
-  h+=`</div>`;
-  // work orders
-  if(a.workorders&&a.workorders.length){h+=`<div class="isec"><h4>Maintenance history</h4>`+a.workorders.map(w=>
-    `<div class="wo"><span class="mono">${esc(w.id)}</span><span>${dshort(w.opened)}</span><span class="pill ${w.state==="closed"?"OK":"WATCH"}">${w.state}</span></div>`).join("")+`</div>`}
+  h+=more("trend","30-day trend",tr);
+  if(a.workorders&&a.workorders.length)h+=more("hist","Maintenance history",a.workorders.map(w=>
+    `<div class="wo"><span class="mono">${esc(w.id)}</span><span>${dshort(w.opened)}</span><span class="pill ${w.state==="closed"?"OK":"WATCH"}">${w.state}</span></div>`).join(""));
   $("#inspector").innerHTML=h;bindTwin();
+  document.querySelectorAll("#inspector details.more").forEach(d=>d.ontoggle=()=>{d.open?S.openSec.add(d.dataset.k):S.openSec.delete(d.dataset.k);
+    if(d.open){document.querySelectorAll("canvas.trend").forEach(c=>drawTrend(c,a,c.dataset.f));renderLive()}});
   const d=$("#dispatch");if(d)d.onclick=async()=>{d.disabled=true;d.innerHTML='<span class="spin"></span> Dispatching…';
     await fetch("/api/v1/workorders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({asset_id:a.asset_id})});
     setTimeout(loadDetail,400)};
@@ -1147,7 +1219,7 @@ function drawScope(c,cur,ref){
   if(ref)draw(ref.raw,"rgba(205,214,224,.85)",1.5,[5,4]);
   if(cur){const ok=cur.f.completed;draw(cur.raw,ok?css("--scope-trace"):"#ff4d4d",2);
     g.shadowBlur=0;}
-  else{g.fillStyle="#5d6b7c";g.font="12px IBM Plex Sans, sans-serif";g.fillText("Waiting for the next throw…",L+10,h/2)}
+  else{g.fillStyle="#5d6b7c";g.font="12px Inter, sans-serif";g.fillText("Waiting for the next throw…",L+10,h/2)}
 }
 function drawTrend(c,a,key){
   const [g,w,h]=setupCanvas(c);const f=a.features[key];
@@ -1215,6 +1287,7 @@ window.addEventListener("resize",()=>{if(S.detail)renderInspector()});
 
 (async()=>{
   S.layout=await (await fetch("/api/v1/layout")).json();
+  try{if(!localStorage.getItem("protego-guide-seen"))setTimeout(()=>guideOpen(0),1800)}catch(e){}
   buildMimic();requestAnimationFrame(frame);connect();loadBoard();setInterval(loadBoard,30000);
 })();
 </script>
