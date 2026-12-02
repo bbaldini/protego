@@ -58,6 +58,7 @@ and train positions, with the same signed envelope as the dataloggers.
 | Asset models (simulated sensors) | `protego/assets.py` | test bench |
 | Simulated line: trains, toy interlocking | `protego/world.py`, `protego/layout.py` | test bench |
 | Real line geometry (SBB Seetal, OSM) and live S9 timetable | `protego/geo.py`, `tools/build_geo.py`, `protego/sbb.py` | test bench / console |
+| Swiss rail network: timetable, live delays, disruptions, estimated positions, service impact per asset | `protego/network.py`, `protego/gtfsrt.py`, `tools/build_rail.py`, `tools/build_paths.py` | central server |
 | One-command demo | `protego/demo.py` | test bench |
 | Feature extraction, store & forward, signing | `protego/datalogger.py` | site datalogger |
 | Message envelope and verification | `protego/protocol.py` | both ends |

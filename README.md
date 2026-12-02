@@ -7,14 +7,15 @@ artefacts as well as the code: requirements with automated traceability,
 architecture, cybersecurity concept, V&V plan, configuration
 management, design-to-cost and risk register.
 
-> Portfolio project. The demo runs on a **real line**: the SBB Seetal line
-> (S9 Lenzburg – Luzern) between Baldegg and Eschenbach LU, drawn on
-> swisstopo aerial imagery with track geometry from OpenStreetMap. The
-> **timetable is live** (next S9 departures and delays at Hochdorf).
-> The sensors, the train movements and the interlocking are **simulated**
-> on a test bench; everything from the datalogger onwards is the real data
-> chain. Prices and failure rates are illustrative. Not affiliated with or
-> endorsed by SBB.
+> Portfolio project. **Real:** every train running in Switzerland (official
+> timetable plus live delays), live rail disruptions, the track geometry and
+> the aerial imagery. **Estimated:** train positions, interpolated along the
+> track from timetable and delay, because no open feed publishes them.
+> **Simulated:** the asset sensors and the interlocking on the monitored
+> section (SBB Seetal line, S9 Lenzburg – Luzern, Baldegg to Eschenbach LU),
+> because that data is never public. Everything from the datalogger onwards
+> is the real data chain. Prices and failure rates are illustrative. Not
+> affiliated with or endorsed by SBB.
 
 ![Live line on aerial imagery](docs/img/live-line.gif)
 
@@ -22,12 +23,30 @@ management, design-to-cost and risk register.
 
 ```bash
 pip install -r requirements.txt
+python tools/build_rail.py      # once a day: Swiss rail timetable from the national GTFS (~1 min)
+python tools/build_paths.py     # once: track geometry between stops from OpenStreetMap (~5 min)
 python -m protego.demo          # builds 30 days of history, starts the line, opens the console
 ```
 
+Live delays and disruptions need two free API keys from
+[opentransportdata.swiss](https://api-manager.opentransportdata.swiss)
+(APIs *GTFS-RT* and *GTFS-SA*), saved one per file as
+`~/.config/protego/gtfs-rt.key` and `~/.config/protego/gtfs-sa.key`
+(or `PROTEGO_GTFS_RT_KEY` / `PROTEGO_GTFS_SA_KEY`). Without them the
+network layer runs on the scheduled timetable; without the built
+timetable the console shows the monitored section only.
+
 The console opens at http://127.0.0.1:8820. It shows:
 
-- **Line overview**: the real line on swisstopo aerial imagery (pan and
+- **Swiss network**: every running train in Switzerland, coloured by its
+  live delay, moving along the real track (estimated position, marked as
+  such), and the live rail disruptions. Zoom out to the whole country,
+  hover a train for its line, destination and delay, click to follow it.
+- **Service at risk**: for each monitored asset, the real trains that pass
+  over it today and the next ones with their live delay, and what a failure
+  now would cost: trains and delay-minutes within the time to restore. This
+  turns *health* into a maintenance priority.
+- **Monitored section**: the real line on swisstopo aerial imagery (pan and
   zoom down to single tracks), fed by the interlocking diagnostic gateway.
   It shows occupied sections, set routes, point blades, signals and
   level-crossing barriers. The two trains are drawn as Stadler GTW double
@@ -66,12 +85,23 @@ What happens when you open it:
 |---|---|---|
 | Aerial imagery | swisstopo SWISSIMAGE (WMTS, loaded by the browser) | © swisstopo, free geodata (OGD) |
 | Track geometry, switches, level crossings | OpenStreetMap, extracted by `tools/build_geo.py` into `protego/data/seetal.json` | © OpenStreetMap contributors, ODbL |
-| S9 departures and delays at Hochdorf | [transport.opendata.ch](https://transport.opendata.ch) (Swiss public transport API, no key) | opentransportdata.swiss terms |
+| Rail timetable, all of Switzerland | Official GTFS, [opentransportdata.swiss](https://opentransportdata.swiss), extracted by `tools/build_rail.py` | opentransportdata.swiss terms |
+| Live delays and cancellations | GTFS-RT trip updates, opentransportdata.swiss (free key), every 30 s | opentransportdata.swiss terms |
+| Live disruptions | GTFS Service Alerts, opentransportdata.swiss (free key), every 2 min | opentransportdata.swiss terms |
+| Track between stops | OpenStreetMap rail network, shortest path per stop pair, `tools/build_paths.py` | © OpenStreetMap contributors, ODbL |
+| S9 departures and delays at Hochdorf | [transport.opendata.ch](https://transport.opendata.ch) (no key) | opentransportdata.swiss terms |
 
-Train positions are not published as open data: they are simulated from
-the timetable. Without network access the console still works, on a dark
-background and with the regular half-hourly timetable
-(`PROTEGO_OFFLINE=1` forces it on the server).
+How a position is estimated: scheduled time at each stop plus the live
+delay (carried forward to later stops), then the train runs along the OSM
+track between the two stops with an accelerate-cruise-brake profile. About
+98 % of stop pairs have a track path; the rest are drawn station to
+station. The feed decoder is written by hand (`protego/gtfsrt.py`): the
+reference bindings reject about a quarter of the Swiss alerts as corrupt,
+this one keeps every readable field.
+
+Without network access the console still works, on a dark background and
+with the regular half-hourly timetable (`PROTEGO_OFFLINE=1` forces it on
+the server).
 
 ## What it does
 

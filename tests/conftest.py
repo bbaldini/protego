@@ -1,5 +1,6 @@
 import os
 os.environ.setdefault("PROTEGO_OFFLINE", "1")
+os.environ.setdefault("PROTEGO_NETWORK", "0")   # tests do not load the national timetable
 import sys
 import warnings
 from pathlib import Path

@@ -22,7 +22,7 @@ Every requirement in `requirements/requirements.yaml` has one method:
 current baseline has no passing test or no evidence document.
 Current matrix: [generated/traceability.md](generated/traceability.md).
 
-## Demonstration (SYS-040, SYS-041, SYS-042)
+## Demonstration (SYS-040, SYS-041, SYS-042, SYS-043)
 
 Live console (BL1.3): `python -m protego.demo`.
 
@@ -42,6 +42,20 @@ Live console (BL1.3): `python -m protego.demo`.
 5. With an asset panel open, every throw of that point machine arrives
    with its raw current curve (SYS-014) and is drawn on the scope against
    the commissioning signature.
+
+Real service (BL1.4, SYS-043, SYS-037), with the timetable built and the
+two API keys in place:
+
+1. *Switzerland* view: every running train is drawn, coloured by its live
+   delay; the count matches the "Trains running in CH" KPI. Hover a train:
+   line, destination, next stop, delay and the note "position estimated".
+2. Zoom on Zürich HB to 14: trains follow the tracks into the station.
+3. *Rail disruptions* tab lists the live alerts; clicking one frames its
+   stations, marked with a warning sign on the map.
+4. Select PM-101: *Real service over this asset* lists the next real S9
+   trains with their live delay, the trains per day and the delay-minutes
+   a failure now would cause. *Service at risk* sums it over the assets in
+   ALERT or FAULT.
 
 Historical view (BL1.0):
 

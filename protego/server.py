@@ -5,6 +5,7 @@ import asyncio
 import contextlib
 import json
 import os
+import threading
 import time
 from collections import deque
 from pathlib import Path
@@ -18,6 +19,8 @@ from .analytics import LIMITS, STATUS_ORDER, assess
 from .config import GATEWAYS, SITES, dev_keys
 from .layout import layout_json
 from .sbb import Board
+from .network import Network
+from .geo import load_geo
 from .protocol import NodeState, Rejected, Verifier
 from .store import Store
 
@@ -221,6 +224,87 @@ def create_app(db_path: str = ":memory:", keys=None) -> FastAPI:
         """Next S9 departures at Hochdorf (SBB real-time data via transport.opendata.ch)."""
         rows = board.departures()
         return {"station": "Hochdorf", "rows": rows[:8], "fetched": board.fetched, "error": board.error}
+
+    # ------------------------------------------------------------------ real Swiss rail service
+    net = Network(online=os.environ.get("PROTEGO_OFFLINE") != "1")
+    app.state.network = net
+    if os.environ.get("PROTEGO_NETWORK", "1") != "0":
+        threading.Thread(target=net.start, daemon=True, name="network-load").start()
+    svc_cache = {"at": 0.0, "data": None}
+
+    def asset_ll(aid: str) -> tuple[float, float] | None:
+        """Real coordinates of a (simulated) asset on the Seetal line."""
+        g = load_geo() or {}
+        if aid in g.get("points", {}):
+            return tuple(g["points"][aid])
+        for lc in g.get("level_crossings", []):
+            if lc.get("asset") == aid:
+                return lc["lat"], lc["lon"]
+        piece = layout_json()["track_circuits"].get(aid)
+        pts = g.get("pieces", {}).get(piece)
+        if pts:
+            return tuple(pts[len(pts) // 2])
+        return None
+
+    def service_payload():                                           # implements: SYS-037
+        if svc_cache["data"] is not None and time.time() - svc_cache["at"] < 30:
+            return svc_cache["data"]
+        out = {}
+        if net.available:
+            fl = fleet_cached()
+            for v in fl["assets"]:
+                ll = asset_ll(v["asset_id"])
+                if ll:
+                    im = net.impact(v["asset_id"], v["kind"], *ll)
+                    im["next"] = im["next"][:3]
+                    out[v["asset_id"]] = im
+        risky = [a for a in fleet_cached()["assets"] if a["status"] in ("ALERT", "FAULT") and a["asset_id"] in out]
+        data = {"assets": out, "status": net.status(),
+                "at_risk": {"assets": [a["asset_id"] for a in risky],
+                            "trains": sum(out[a["asset_id"]]["if_fails_now"]["trains"] for a in risky),
+                            "delay_min": sum(out[a["asset_id"]]["if_fails_now"]["delay_min"] for a in risky),
+                            "trains_today": sum(out[a["asset_id"]]["trains_today"] for a in risky)}}
+        svc_cache.update(at=time.time(), data=data)
+        return data
+
+    @app.get("/api/v1/network/status")
+    def network_status():
+        return net.status()
+
+    @app.get("/api/v1/network/trains")
+    def network_trains(bbox: str | None = None):
+        """Estimated positions of all running trains (timetable + live delay, along the track)."""
+        bb = None
+        if bbox:
+            try:
+                bb = tuple(float(x) for x in bbox.split(","))[:4]
+            except ValueError:
+                raise HTTPException(400, "bbox = south,west,north,east")
+        now = time.time()
+        return {"t": now, "lookahead_s": 5.0, "trains": net.trains(now, bb), "status": net.status()}
+
+    @app.get("/api/v1/network/alerts")
+    def network_alerts(lang: str = "en"):
+        """Live rail disruptions in Switzerland (GTFS Service Alerts)."""
+        return {"alerts": net.alerts(lang=lang), "status": net.status()}
+
+    @app.get("/api/v1/service")
+    def service():
+        """Real trains over each monitored asset and what a failure now would cost."""
+        return service_payload()
+
+    @app.get("/api/v1/assets/{asset_id}/service")
+    def asset_service(asset_id: str):
+        match = [a for a in store.assets() if a["asset_id"] == asset_id]
+        ll = asset_ll(asset_id)
+        if not match or not ll:
+            raise HTTPException(404, "unknown asset")
+        if not net.available:
+            return {"available": False, "status": net.status()}
+        im = net.impact(asset_id, match[0]["kind"], *ll)
+        im["alerts"] = net.alerts_near(*ll, radius_m=8000)
+        im["available"] = True
+        return im
 
     @app.get("/api/v1/fleet")
     def fleet():

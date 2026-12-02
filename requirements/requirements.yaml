@@ -139,6 +139,17 @@ requirements:
     verification: T
     baseline: BL1.3
 
+  - id: SYS-037
+    text: "For each monitored asset the server shall list the real trains passing over it (official timetable plus live delay) and estimate the trains and delay-minutes affected if it failed now, using a configured restoration time per asset type."
+    parent: STK-01
+    verification: T
+    baseline: BL1.4
+  - id: SYS-038
+    text: "The real-time feed decoder shall keep every readable entity of a partially malformed GTFS-Realtime feed instead of rejecting the whole feed."
+    parent: STK-01
+    verification: T
+    baseline: BL1.4
+
   # --- HMI --------------------------------------------------------------------
   - id: SYS-040
     text: "The maintenance console shall show fleet status, per-asset trends with limits, raw curves and link/security events."
@@ -158,6 +169,13 @@ requirements:
     verification: D
     evidence: docs/05-vv-plan.md
     baseline: BL1.3
+
+  - id: SYS-043
+    text: "The console shall show the estimated position of every running train in Switzerland and the live rail disruptions, and shall mark positions as estimated."
+    parent: STK-01
+    verification: D
+    evidence: docs/05-vv-plan.md
+    baseline: BL1.4
 
   # --- hardware (allocated to the industrial baseline) -------------------------
   - id: SYS-050
