@@ -55,14 +55,14 @@ and train positions, with the same signed envelope as the dataloggers.
 
 | Component | File | Runs on |
 |---|---|---|
-| Asset models (simulated sensors) | `trackwatch/assets.py` | test bench |
-| Simulated line: trains, toy interlocking | `trackwatch/world.py`, `trackwatch/layout.py` | test bench |
-| One-command demo | `trackwatch/demo.py` | test bench |
-| Feature extraction, store & forward, signing | `trackwatch/datalogger.py` | site datalogger |
-| Message envelope and verification | `trackwatch/protocol.py` | both ends |
-| Storage | `trackwatch/store.py` | server |
-| Condition monitoring | `trackwatch/analytics.py` | server |
-| REST API + console | `trackwatch/server.py`, `dashboard/` | server |
+| Asset models (simulated sensors) | `protego/assets.py` | test bench |
+| Simulated line: trains, toy interlocking | `protego/world.py`, `protego/layout.py` | test bench |
+| One-command demo | `protego/demo.py` | test bench |
+| Feature extraction, store & forward, signing | `protego/datalogger.py` | site datalogger |
+| Message envelope and verification | `protego/protocol.py` | both ends |
+| Storage | `protego/store.py` | server |
+| Condition monitoring | `protego/analytics.py` | server |
+| REST API + console | `protego/server.py`, `dashboard/` | server |
 
 ## Interfaces
 

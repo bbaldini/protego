@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 
-from trackwatch.analytics import LIMITS, assess
-from trackwatch.assets import DAY, PointMachine, Weather
-from trackwatch.datalogger import extract
+from protego.analytics import LIMITS, assess
+from protego.assets import DAY, PointMachine, Weather
+from protego.datalogger import extract
 
 
 def pm_history(days, wear, seed=3, period=1800.0):

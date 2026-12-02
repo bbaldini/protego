@@ -5,9 +5,9 @@
 | CI | Identified by | Lives in |
 |---|---|---|
 | System requirements | `SYS-xxx`, baseline tag | `requirements/requirements.yaml` |
-| Software (edge, server) | semantic version, git tag `vX.Y.Z` | `trackwatch/` |
-| Edge firmware build | `FIRMWARE_VERSION`, sent in every message (`fw`) | `trackwatch/datalogger.py` |
-| Alarm limits per asset type | `LIMITS` table, versioned with software | `trackwatch/analytics.py` |
+| Software (edge, server) | semantic version, git tag `vX.Y.Z` | `protego/` |
+| Edge firmware build | `FIRMWARE_VERSION`, sent in every message (`fw`) | `protego/datalogger.py` |
+| Alarm limits per asset type | `LIMITS` table, versioned with software | `protego/analytics.py` |
 | Hardware BOM | BOM revision | `hardware/bom.yaml` |
 | Engineering documents | file + baseline | `docs/` |
 | Verification evidence | generated matrix, archived per release | `docs/generated/` |

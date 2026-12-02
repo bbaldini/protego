@@ -35,7 +35,7 @@ customer pays for visits, not for FIT.
 
 ## Buffer sizing (SYS-013)
 
-From the 30-day simulation (`python -m trackwatch.sim` prints the figures),
+From the 30-day simulation (`python -m protego.sim` prints the figures),
 one asset produces about 0.11 MB/day of digitised data and about
 0.011 MB/day of uplink records. Buffering 72 h for a 16-asset site needs
 

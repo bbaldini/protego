@@ -1,4 +1,4 @@
-# TrackWatch
+# Protego
 
 **Remote diagnostics for railway signalling assets**: from the current
 clamp on a point machine to a remaining-useful-life estimate on the
@@ -19,7 +19,7 @@ management, design-to-cost and risk register.
 
 ```bash
 pip install -r requirements.txt
-python -m trackwatch.demo          # builds 30 days of history, starts the line, opens the console
+python -m protego.demo          # builds 30 days of history, starts the line, opens the console
 ```
 
 The console opens at http://127.0.0.1:8820. It shows:
@@ -78,11 +78,11 @@ interlocking ──── event recorder, one-way ──▶ diagnostic gateway  
 Each piece can also run on its own:
 
 ```bash
-python -m trackwatch.server                # console + API on :8820 (TRACKWATCH_DB=trackwatch.db)
-python -m trackwatch.sim --days 30 --live  # history, then live trains, against that server
+python -m protego.server                # console + API on :8820 (PROTEGO_DB=protego.db)
+python -m protego.sim --days 30 --live  # history, then live trains, against that server
 ```
 
-To restart from scratch, delete `trackwatch.db`. The server remembers each
+To restart from scratch, delete `protego.db`. The server remembers each
 node's sequence number, so a freshly started simulator is rejected as a
 replay. That is the intended behaviour (SYS-026).
 
@@ -118,7 +118,7 @@ requirement in the current baseline is not covered:
 ## Layout
 
 ```
-trackwatch/        datalogger.py (edge) · protocol.py (secure envelope) · store.py · analytics.py (health, trend, RUL)
+protego/        datalogger.py (edge) · protocol.py (secure envelope) · store.py · analytics.py (health, trend, RUL)
                server.py (API + live stream) · demo.py (one-command demo)
                test bench: assets.py (asset models) · world.py + layout.py (trains, toy interlocking) · sim.py
 dashboard/     maintenance console (single HTML file, vanilla JS + SVG + canvas, no build step)

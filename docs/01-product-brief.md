@@ -12,7 +12,7 @@ delay minutes and penalties.
 
 ## Product
 
-**TrackWatch** is a remote diagnostic system for trackside signalling assets:
+**Protego** is a remote diagnostic system for trackside signalling assets:
 
 - a **site datalogger** in the equipment room, wired to non-intrusive
   sensors (current clamps, isolated voltage taps, dry contacts);

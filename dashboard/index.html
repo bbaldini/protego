@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TrackWatch Maintenance Console</title>
+<title>Protego Maintenance Console</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -261,7 +261,7 @@ table.t td{padding:8px 14px;border-bottom:1px solid var(--line)}
       <circle cx="14" cy="9.2" r="2.4" fill="#3a1717"/><circle cx="14" cy="14.8" r="2.4" fill="#2fe07a"/>
       <path d="M14 19.5v3.5M5 23.5h18" stroke="#7d8a9b" stroke-width="1.6" stroke-linecap="round"/>
     </svg>
-    <div><b>TrackWatch</b> <span class="hide-narrow">Maintenance Console</span></div>
+    <div><b>Protego</b> <span class="hide-narrow">Maintenance Console</span></div>
   </div>
   <div class="linepill"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 7h12M3 4v6M7 4v6M11 4v6"/></svg>Line 7 · West ⇄ East · 16 km · 11 assets</div>
   <div class="spacer"></div>
@@ -366,9 +366,9 @@ const NS="http://www.w3.org/2000/svg";
 function el(tag,attrs={},parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
 
 /* ================================================================ theme & chrome */
-try{const t=localStorage.getItem("trackwatch-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
+try{const t=localStorage.getItem("protego-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
 $("#themeBtn").onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==="light"?"dark":"light";
-  try{localStorage.setItem("trackwatch-theme",d.dataset.theme)}catch(e){};if(S.detail)renderInspector()};
+  try{localStorage.setItem("protego-theme",d.dataset.theme)}catch(e){};if(S.detail)renderInspector()};
 $("#menuBtn").onclick=()=>$("#sidebar").classList.toggle("open");
 $("#scnBtn").onclick=e=>{e.stopPropagation();$("#scnPop").classList.toggle("open")};
 document.addEventListener("click",()=>$("#scnPop").classList.remove("open"));

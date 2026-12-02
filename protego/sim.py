@@ -1,6 +1,6 @@
 """Fleet simulation: three sites, eleven assets, scripted failure scenarios.
 
-    python -m trackwatch.sim --server http://127.0.0.1:8820 --days 30 [--live]
+    python -m protego.sim --server http://127.0.0.1:8820 --days 30 [--live]
 
 Scenarios (what the dashboard should reveal)
     PM-101  lubrication loss: running current and throw time drift up -> RUL

@@ -43,7 +43,7 @@ class Collector:
 
 def implementations() -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
-    for p in sorted((ROOT / "trackwatch").glob("*.py")):
+    for p in sorted((ROOT / "protego").glob("*.py")):
         for n, line in enumerate(p.read_text().splitlines(), 1):
             for m in re.finditer(r"implements:\s*([A-Z]+-\d+(?:\s*,\s*[A-Z]+-\d+)*)", line):
                 for rid in re.split(r"\s*,\s*", m.group(1)):

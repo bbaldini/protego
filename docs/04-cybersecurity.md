@@ -37,7 +37,7 @@ STRIDE on conduit C1 and the datalogger, mapped to EN 50159 threats.
 | T-09 | Eavesdropping on C1 | — | asset inventory disclosed | mTLS (confidentiality) | SEC-09 | BL2.0 |
 | T-10 | Denial of service on the server | — | loss of visibility, no safety impact | store & forward (72 h), rate limits | SYS-012/013 | BL1.0 ✅ partial |
 
-The demo (`python -m trackwatch.sim`) runs T-01, T-03 and T-06 against the
+The demo (`python -m protego.sim`) runs T-01, T-03 and T-06 against the
 server; all three are rejected and visible in the console audit log.
 Tests: `tests/test_protocol.py`.
 

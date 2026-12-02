@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 
-from trackwatch.assets import DAY, PointMachine, Weather
-from trackwatch.datalogger import Datalogger, StoreAndForward
-from trackwatch.protocol import Verifier
+from protego.assets import DAY, PointMachine, Weather
+from protego.datalogger import Datalogger, StoreAndForward
+from protego.protocol import Verifier
 
 
 def pm(**kw):
@@ -12,7 +12,7 @@ def pm(**kw):
 
 @pytest.mark.req("SYS-010")
 def test_uplink_reduction_at_least_5x(demo):
-    from trackwatch.config import SITES
+    from protego.config import SITES
     for n in SITES:
         lg = demo["loggers"][n]
         assert lg.bytes_raw / lg.bytes_sent >= 5
@@ -98,8 +98,8 @@ def test_raw_curves_streamed_on_demand():
 @pytest.mark.req("SYS-014")
 def test_server_ack_carries_watched_assets():
     from fastapi.testclient import TestClient
-    from trackwatch.protocol import make_envelope
-    from trackwatch.server import create_app
+    from protego.protocol import make_envelope
+    from protego.server import create_app
 
     c = TestClient(create_app(":memory:", {"k-a": ("node-a", b"secret-a")}))
     c.post("/api/v1/watch/PM-T")
@@ -111,7 +111,7 @@ def test_server_ack_carries_watched_assets():
 def test_heartbeat_keeps_idle_node_online_and_silence_is_detected():
     import time as _t
     from fastapi.testclient import TestClient
-    from trackwatch.server import create_app
+    from protego.server import create_app
 
     app = create_app(":memory:", {"k-a": ("node-a", b"secret-a")})
     lg = Datalogger("node-a", "k-a", b"secret-a")

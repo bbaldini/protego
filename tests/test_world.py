@@ -3,8 +3,8 @@ import time
 
 import numpy as np
 
-from trackwatch import sim
-from trackwatch.world import World
+from protego import sim
+from protego.world import World
 
 
 def make_world(seed=2):
@@ -43,7 +43,7 @@ def test_failed_point_holds_train_at_signal_and_repair_releases_it():
 
 def test_level_crossing_is_down_whenever_a_train_is_on_it():
     w, _ = make_world()
-    from trackwatch.layout import LEVEL_CROSSINGS
+    from protego.layout import LEVEL_CROSSINGS
     for i in range(int(900 / 0.1)):
         w.step(0.1)
         for lc, cfg in LEVEL_CROSSINGS.items():
