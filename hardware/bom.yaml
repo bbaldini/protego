@@ -1,0 +1,67 @@
+# Bill of materials and cost model for the design-to-cost trade study.
+#
+# ALL PRICES AND FAILURE RATES ARE ILLUSTRATIVE ORDERS OF MAGNITUDE for a
+# 300-site volume (EUR, 2026). They are placeholders to show the method;
+# in a real programme they come from procurement quotes and supplier
+# reliability data, and live under configuration control.
+
+volume_sites: 300
+lifetime_years: 10
+labour_eur_per_h: 65
+
+# Reference site: what one equipment room typically monitors.
+reference_site:
+  point_machine: 8
+  track_circuit: 6
+  level_crossing: 2
+
+# Acquisition channels needed per asset type.
+channels:
+  point_machine: 3     # motor current, motor voltage, detection contacts
+  track_circuit: 1     # relay-end voltage
+  level_crossing: 3    # motor current, barrier position, battery voltage
+
+sensors:                # per asset, unit cost EUR
+  point_machine: {hall_clamp: 38, voltage_transducer: 25}
+  track_circuit: {voltage_transducer: 25}
+  level_crossing: {hall_clamp: 38, voltage_transducer: 25, position_input: 6}
+
+parts:                  # unit cost EUR, failure rate FIT (failures / 1e9 h) at 40 C
+  som_arm:          {cost: 95,  fit: 600,  desc: "Industrial ARM SoM, 1 GB RAM"}
+  carrier_psu:      {cost: 70,  fit: 1500, desc: "Carrier board + isolated 24-110 VDC PSU"}
+  enclosure:        {cost: 35,  fit: 50,   desc: "DIN-rail enclosure, connectors"}
+  secure_element:   {cost: 3,   fit: 10,   desc: "Secure element (key storage, secure boot)"}
+  emmc_8gb:         {cost: 7,   fit: 300,  desc: "eMMC 8 GB (A/B firmware + buffer)"}
+  emmc_16gb:        {cost: 12,  fit: 300,  desc: "eMMC 16 GB"}
+  afe_8ch:          {cost: 140, fit: 400,  desc: "Isolated analog front-end, 8 channels"}
+  lte_router:       {cost: 160, fit: 2500, desc: "Industrial LTE router"}
+  lte_modem_node:   {cost: 60,  fit: 900,  desc: "LTE module on a per-asset node"}
+  smart_node:       {cost: 170, fit: 1800, desc: "Per-asset IIoT node: MCU, AFE 4ch, PSU, enclosure"}
+
+variants:
+  A_per_asset_nodes:
+    desc: "One smart IIoT node with its own LTE modem on every asset"
+    per_asset: [smart_node, lte_modem_node, secure_element]
+    per_site: []
+    install_h_per_asset: 2.5
+    install_h_per_site: 2
+    opex_eur_per_year: {sim_per_modem: 48, cloud_per_asset: 6}
+    modems: per_asset
+  B_site_concentrator:
+    desc: "One datalogger per equipment room, shared AFE modules, one LTE router"
+    per_asset: []
+    per_site: [som_arm, carrier_psu, enclosure, secure_element, emmc_16gb, lte_router]
+    afe: afe_8ch
+    install_h_per_asset: 1.5
+    install_h_per_site: 6
+    opex_eur_per_year: {sim_per_modem: 48, cloud_per_asset: 6}
+    modems: per_site
+  B2_concentrator_dtc:
+    desc: "B after design-to-cost: 8 GB eMMC (sized by analysis), uplink via the existing maintenance IP network instead of LTE"
+    per_asset: []
+    per_site: [som_arm, carrier_psu, enclosure, secure_element, emmc_8gb]
+    afe: afe_8ch
+    install_h_per_asset: 1.5
+    install_h_per_site: 8          # + firewall/conduit configuration on the maintenance network
+    opex_eur_per_year: {sim_per_modem: 0, cloud_per_asset: 6}
+    modems: none

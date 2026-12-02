@@ -1,0 +1,156 @@
+# Priori - system requirements (baseline BL1.2)
+#
+# verification: T = test, A = analysis, I = inspection, D = demonstration
+# T requirements must be covered by at least one test marked
+#   @pytest.mark.req("SYS-xxx")
+# A / I / D requirements must point to an evidence document that exists.
+# `baseline` = first baseline in which the requirement is satisfied; a
+# requirement allocated to a later baseline is tracked but does not gate.
+# tools/trace.py builds docs/generated/traceability.md and fails CI on gaps.
+
+stakeholder_needs:
+  STK-01: "Maintenance must learn about degrading signalling assets before they cause a service-affecting failure."
+  STK-02: "Adding diagnostics must not affect the safety case of the signalling system."
+  STK-03: "Diagnostic data must be trustworthy: not lost silently, not forged, not replayed."
+  STK-04: "The solution must be affordable to deploy on hundreds of sites (cost per monitored asset)."
+  STK-05: "Trackside hardware must survive the railway environment for its whole life."
+
+requirements:
+  # --- architecture / safety --------------------------------------------------
+  - id: SYS-001
+    text: "The datalogger shall acquire signals through non-intrusive, galvanically isolated sensors and shall have no write path to the interlocking."
+    parent: STK-02
+    verification: I
+    evidence: docs/02-architecture.md
+    baseline: BL1.0
+  - id: SYS-002
+    text: "Diagnostic functions shall be classified non-safety-related (basic integrity); no maintenance action shall be taken automatically on the vital system."
+    parent: STK-02
+    verification: A
+    evidence: docs/02-architecture.md
+    baseline: BL1.0
+
+  # --- acquisition & edge -----------------------------------------------------
+  - id: SYS-010
+    text: "The edge shall extract operation features locally and reduce uplink volume by at least 5x with respect to digitised data."
+    parent: STK-04
+    verification: T
+    baseline: BL1.0
+  - id: SYS-011
+    text: "The edge shall keep and transmit the raw current curve of every failed point operation and of anomalous operations (rate-limited)."
+    parent: STK-01
+    verification: T
+    baseline: BL1.1
+  - id: SYS-012
+    text: "When the uplink is unavailable the edge shall buffer records and deliver them in order once the link is restored; any buffer overflow shall be counted and reported."
+    parent: STK-03
+    verification: T
+    baseline: BL1.0
+  - id: SYS-013
+    text: "The edge buffer shall hold at least 72 h of data of a fully equipped site (16 assets)."
+    parent: STK-03
+    verification: A
+    evidence: docs/07-design-to-cost.md
+    baseline: BL1.0
+
+  # --- communication security (EN 50159 threats, IEC 62443 SL-T 2) ------------
+  - id: SYS-020
+    text: "Every message shall carry a MAC computed with a per-node key bound to the node identity; messages with an invalid MAC or a key/node mismatch shall be rejected."
+    parent: STK-03
+    verification: T
+    baseline: BL1.0
+  - id: SYS-021
+    text: "Every message shall carry a per-node sequence number; repeated or out-of-order messages shall be rejected, except an identical retransmission of the last accepted message, which shall be acknowledged without being stored twice."
+    parent: STK-03
+    verification: T
+    baseline: BL1.1
+  - id: SYS-022
+    text: "Sequence gaps shall be detected and recorded as lost messages."
+    parent: STK-03
+    verification: T
+    baseline: BL1.0
+  - id: SYS-023
+    text: "Messages whose send time differs from server time by more than 120 s shall be rejected."
+    parent: STK-03
+    verification: T
+    baseline: BL1.0
+  - id: SYS-024
+    text: "Every rejected message and every sequence gap shall be written to an audit log with node, time and reason."
+    parent: STK-03
+    verification: T
+    baseline: BL1.0
+  - id: SYS-026
+    text: "Per-node sequence state shall be persisted, so that replay protection and loss counters survive a server restart."
+    parent: STK-03
+    verification: T
+    baseline: BL1.2
+  - id: SYS-025
+    text: "The system shall meet IEC 62443-3-3 security level target SL 2 for the zones defined in the cybersecurity concept."
+    parent: STK-03
+    verification: A
+    evidence: docs/04-cybersecurity.md
+    baseline: BL2.0
+
+  # --- condition monitoring ---------------------------------------------------
+  - id: SYS-030
+    text: "For each monitored feature the server shall derive a baseline from the commissioning window and a 0-100 health index."
+    parent: STK-01
+    verification: T
+    baseline: BL1.0
+  - id: SYS-031
+    text: "The server shall estimate remaining useful life (days to fault limit) from a robust trend of daily values."
+    parent: STK-01
+    verification: T
+    baseline: BL1.1
+  - id: SYS-032
+    text: "A point machine whose running current drifts to its fault limit shall reach ALERT at least 7 days before the fault limit is reached."
+    parent: STK-01
+    verification: T
+    baseline: BL1.1
+  - id: SYS-033
+    text: "A failed (timed-out) operation shall set the asset to FAULT within one flush cycle."
+    parent: STK-01
+    verification: T
+    baseline: BL1.0
+  - id: SYS-034
+    text: "Healthy assets exposed to normal weather (cold, rain) shall not raise ALERT or FAULT."
+    parent: STK-01
+    verification: T
+    baseline: BL1.1
+  - id: SYS-035
+    text: "Every non-OK status shall come with at least one human-readable reason."
+    parent: STK-01
+    verification: T
+    baseline: BL1.0
+
+  # --- HMI --------------------------------------------------------------------
+  - id: SYS-040
+    text: "The maintenance console shall show fleet status, per-asset trends with limits, raw curves and link/security events."
+    parent: STK-01
+    verification: D
+    evidence: docs/05-vv-plan.md
+    baseline: BL1.0
+
+  # --- hardware (allocated to the industrial baseline) -------------------------
+  - id: SYS-050
+    text: "Trackside hardware shall operate over -25 C to +70 C (EN 50125-3 class, cabinet installation)."
+    parent: STK-05
+    verification: T
+    baseline: BL2.0
+  - id: SYS-051
+    text: "Trackside hardware shall comply with EN 50121-4 (EMC, signalling and telecom apparatus)."
+    parent: STK-05
+    verification: T
+    baseline: BL2.0
+  - id: SYS-052
+    text: "Predicted MTBF of the datalogger shall be at least 100 000 h at 40 C ambient."
+    parent: STK-05
+    verification: A
+    evidence: docs/07-design-to-cost.md
+    baseline: BL2.0
+  - id: SYS-053
+    text: "Recurring hardware cost per monitored asset shall not exceed EUR 400 at a 300-site volume."
+    parent: STK-04
+    verification: A
+    evidence: docs/07-design-to-cost.md
+    baseline: BL1.0

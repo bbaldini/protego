@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Priori Maintenance Console</title>
+<style>
+:root{
+  --bg:#f4f5f7;--panel:#ffffff;--ink:#1b1f24;--muted:#5d6672;--line:#dde1e6;
+  --ok:#2e7d4f;--watch:#b7791f;--alert:#c2410c;--fault:#b91c1c;--accent:#1d4ed8;
+  --series:#1d4ed8;--curve2:#94a3b8;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1216;--panel:#171b21;--ink:#e6e9ed;--muted:#9aa4b1;--line:#2a313a;
+  --ok:#4ade80;--watch:#fbbf24;--alert:#fb923c;--fault:#f87171;--accent:#60a5fa;
+  --series:#60a5fa;--curve2:#64748b;}}
+:root[data-theme="dark"]{
+  --bg:#0f1216;--panel:#171b21;--ink:#e6e9ed;--muted:#9aa4b1;--line:#2a313a;
+  --ok:#4ade80;--watch:#fbbf24;--alert:#fb923c;--fault:#f87171;--accent:#60a5fa;
+  --series:#60a5fa;--curve2:#64748b;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:baseline;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:18px;margin:0;letter-spacing:.2px}
+header .sub{color:var(--muted);font-size:13px}
+header .spacer{flex:1}
+main{max-width:1280px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:0 0 10px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;grid-column:1/-1}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.tile .n{font-size:28px;font-weight:650;font-variant-numeric:tabular-nums}
+.tile .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600}
+tr.row{cursor:pointer}tr.row:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+tr.sel{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;color:#fff}
+.OK{background:var(--ok)}.WATCH{background:var(--watch)}.ALERT{background:var(--alert)}.FAULT{background:var(--fault)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pill{color:#111}}
+:root[data-theme="dark"] .pill{color:#111}
+.bar{height:6px;background:var(--line);border-radius:3px;width:70px;margin-top:6px}
+.bar>i{display:block;height:100%;border-radius:3px}
+.reason{color:var(--muted);font-size:12.5px}
+td.mono{white-space:nowrap}
+.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px}
+.muted{color:var(--muted)}
+.wide{grid-column:1/-1}
+svg text{fill:var(--muted);font-size:11px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:2px 0 8px}
+.legend i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:5px}
+.scroll{overflow-x:auto}
+button{font:inherit;background:none;border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:3px 9px;cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <h1>Priori</h1><span class="sub">Remote diagnostics &middot; signalling assets</span>
+  <span class="spacer"></span><span class="sub" id="clock"></span>
+  <button id="theme" title="Toggle theme">&#9680;</button>
+</header>
+<main>
+  <section class="tiles" id="tiles"></section>
+
+  <section class="panel">
+    <h2>Fleet condition</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Asset</th><th>Status</th><th>Health</th><th>RUL</th><th>Why</th></tr></thead>
+      <tbody id="fleet"></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel" id="detail">
+    <h2 id="dtitle">Asset detail</h2>
+    <div class="muted">Select an asset.</div>
+  </section>
+
+  <section class="panel wide">
+    <h2>Data links &amp; security events</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Node</th><th>Site</th><th>Last seq</th><th>Records</th><th>Lost msgs</th><th>Rejected</th></tr></thead>
+      <tbody id="links"></tbody>
+    </table></div>
+    <h2 style="margin-top:14px">Audit log</h2>
+    <div id="audit" class="mono"></div>
+  </section>
+</main>
+<script>
+const SITES={"node-01":"Site A - North junction","node-02":"Site B - Station yard","node-03":"Site C - Level crossing km 12+400"};
+const KIND={point_machine:"Point machine",track_circuit:"Track circuit",level_crossing:"Level crossing"};
+let selected=null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmtT=ts=>new Date(ts*1000).toLocaleString([], {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+
+try{const t=localStorage.getItem("priori-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
+$("#theme").onclick=()=>{const d=document.documentElement;const dark=d.dataset.theme?d.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
+  d.dataset.theme=dark?"light":"dark";try{localStorage.setItem("priori-theme",d.dataset.theme)}catch(e){};if(selected)loadAsset(selected)};
+
+async function j(u){const r=await fetch(u);if(!r.ok)throw new Error(u);return r.json()}
+
+async function loadFleet(){
+  const f=await j("/api/v1/fleet");
+  $("#tiles").innerHTML=["OK","WATCH","ALERT","FAULT"].map(s=>
+    `<div class="tile"><div class="l">${s}</div><div class="n" style="color:var(--${s.toLowerCase()})">${f.summary[s]}</div></div>`).join("");
+  $("#fleet").innerHTML=f.assets.map(a=>{
+    const h=a.health==null?0:a.health, col=`var(--${a.status.toLowerCase()})`;
+    return `<tr class="row ${a.asset_id===selected?"sel":""}" data-id="${esc(a.asset_id)}">
+      <td><b>${esc(a.asset_id)}</b><div class="reason">${KIND[a.kind]||a.kind} &middot; ${esc(a.site||"")}</div></td>
+      <td><span class="pill ${a.status}">${a.status}</span></td>
+      <td class="mono">${a.health==null?"&ndash;":h.toFixed(0)}<div class="bar"><i style="width:${h}%;background:${col}"></i></div></td>
+      <td class="mono">${a.rul_days==null?"&ndash;":a.rul_days.toFixed(0)+" d"}</td>
+      <td class="reason">${a.reasons.map(esc).join("<br>")||"&ndash;"}</td></tr>`}).join("");
+  document.querySelectorAll("tr.row").forEach(r=>r.onclick=()=>{selected=r.dataset.id;loadAsset(selected);loadFleet()});
+  if(!selected&&f.assets.length){selected=f.assets[0].asset_id;loadAsset(selected);loadFleet()}
+}
+
+function chart(points,{w=560,h=170,lines=[],ymin,ymax,xfmt=fmtT,color="--series",dots=true}){
+  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]).concat(lines.map(l=>l.y));
+  const x0=Math.min(...xs),x1=Math.max(...xs);let y0=ymin??Math.min(...ys),y1=ymax??Math.max(...ys);
+  const pad=(y1-y0)*.08||1;y0-=pad;y1+=pad;
+  const L=44,R=8,T=8,B=22,X=v=>L+(v-x0)/(x1-x0||1)*(w-L-R),Y=v=>T+(1-(v-y0)/(y1-y0))*(h-T-B);
+  let s=`<svg viewBox="0 0 ${w} ${h}" width="100%" role="img">`;
+  for(let k=0;k<=3;k++){const v=y0+(y1-y0)*k/3;s+=`<line x1="${L}" x2="${w-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css("--line")}"/><text x="${L-5}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(2)}</text>`}
+  [x0,(x0+x1)/2,x1].forEach((v,i)=>s+=`<text x="${X(v)}" y="${h-6}" text-anchor="${["start","middle","end"][i]}">${xfmt(v)}</text>`);
+  lines.forEach(l=>s+=`<line x1="${L}" x2="${w-R}" y1="${Y(l.y)}" y2="${Y(l.y)}" stroke="${css(l.c)}" stroke-dasharray="5 4" stroke-width="1.5"/>`);
+  if(dots) points.forEach(p=>s+=`<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="1.6" fill="${css(color)}" fill-opacity=".55"/>`);
+  else s+=`<polyline fill="none" stroke="${css(color)}" stroke-width="1.6" points="${points.map(p=>X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)).join(" ")}"/>`;
+  return s+"</svg>";
+}
+
+async function loadAsset(id){
+  const a=await j("/api/v1/assets/"+encodeURIComponent(id));
+  let html=`<div style="margin-bottom:8px"><span class="pill ${a.status}">${a.status}</span>
+     <span class="muted">&nbsp;${KIND[a.kind]} &middot; ${esc(a.site||"")} &middot; ${a.n||0} records &middot; last ${a.last_ts?fmtT(a.last_ts):"&ndash;"}</span></div>`;
+  const clean=a.series.filter(r=>r.completed!==false&&!r.occupied);
+  for(const [k,f] of Object.entries(a.features||{})){
+    const pts=clean.map(r=>[r.ts,r[k]]).filter(p=>p[1]!=null);
+    html+=`<h2 style="margin-top:10px">${esc(f.label)} (${esc(f.unit)})${f.rul_days!=null?` &middot; fault limit in ${f.rul_days.toFixed(0)} d`:""}</h2>
+      <div class="legend"><span><i style="background:var(--muted)"></i>baseline ${f.baseline}</span>
+      <span><i style="background:var(--watch)"></i>alert ${f.alert}</span><span><i style="background:var(--fault)"></i>fault ${f.fault}</span></div>`+
+      chart(pts,{lines:[{y:f.baseline,c:"--muted"},{y:f.alert,c:"--watch"},{y:f.fault,c:"--fault"}]});
+  }
+  if(a.curves&&a.curves.length){
+    html+=`<h2 style="margin-top:12px">Raw current curves kept by the edge (${a.curves.length})</h2>`;
+    a.curves.slice(0,3).forEach(c=>{
+      const fs=c.raw.fs,pts=c.raw.current.map((v,i)=>[i/fs,v]);
+      html+=`<div class="reason">${fmtT(c.ts)} &middot; throw ${c.f.throw_s}s &middot; ${c.f.completed?"completed":"<b style='color:var(--fault)'>NOT completed (timeout)</b>"}</div>`+
+        chart(pts,{h:120,dots:false,ymin:0,xfmt:v=>v.toFixed(1)+" s",color:c.f.completed?"--curve2":"--fault"});
+    });
+  }
+  $("#dtitle").textContent=id;
+  $("#detail").innerHTML=`<h2 id="dtitle">${esc(id)}</h2>`+html;
+}
+
+async function loadLinks(){
+  const l=await j("/api/v1/links");
+  $("#links").innerHTML=l.links.map(n=>{
+    const rej=Object.entries(n.rejected).map(([k,v])=>`${esc(k)}: ${v}`).join(", ");
+    return `<tr><td class="mono">${esc(n.node_id)}</td><td>${esc(SITES[n.node_id]||"")}</td><td class="mono">${n.last_seq}</td>
+     <td class="mono">${n.records}</td><td class="mono">${n.lost_msgs}</td>
+     <td class="mono" style="color:${rej?"var(--fault)":"inherit"}">${rej||"&ndash;"}</td></tr>`}).join("");
+  $("#audit").innerHTML=l.audit.slice(0,12).map(e=>`<div>${fmtT(e.ts)} &nbsp; ${esc(e.node_id)} &nbsp; <b>${esc(e.event)}</b> ${esc(e.detail)}</div>`).join("")||'<span class="muted">empty</span>';
+}
+
+async function tick(){$("#clock").textContent=new Date().toLocaleTimeString();
+  try{await loadFleet();await loadLinks();if(selected)await loadAsset(selected)}catch(e){$("#clock").textContent="server unreachable"}}
+tick();setInterval(tick,5000);
+</script>
+</body>
+</html>
