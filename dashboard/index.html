@@ -716,10 +716,12 @@ function frame(){
 }
 function renderFollow(){
   const st=S.state;if(!st)return;const box=$("#follow");
-  const html=st.trains.map(t=>{const tt=t.timetable||{},dl=tt.delay?`<b class="late">+${tt.delay}'</b>`:"";
-    return `<button data-t="${t.id}" class="${follow===t.id?"on":""}"><span class="sbb">S9</span>${esc(t.service.replace(/^S9\s*/,""))} → ${esc(tt.to||t.dest)} ${dl}</button>`}).join("");
+  const nf=NET.follow&&NET.trains.find(t=>t.id===NET.follow);
+  const html=(nf?`<button data-t="net" class="on stop">Following ${esc(nf.label)} → ${esc(nf.to)} <b>✕</b></button>`:"")+st.trains.map(t=>{const tt=t.timetable||{},dl=tt.delay?`<b class="late">+${tt.delay}'</b>`:"";
+    return `<button data-t="${t.id}" class="${follow===t.id?"on":""}"><span class="sbb">S9</span>${esc(t.service.replace(/^S9\s*/,""))} → ${esc(tt.to||t.dest)} ${dl}${follow===t.id?" <b>✕</b>":""}</button>`}).join("");
   if(box.dataset.h!==html){box.dataset.h=html;box.innerHTML=html;
-    box.querySelectorAll("button").forEach(b=>b.onclick=()=>{follow=follow===b.dataset.t?null:b.dataset.t;
+    box.querySelectorAll("button").forEach(b=>b.onclick=()=>{if(b.dataset.t==="net"){NET.follow=null;renderFollow();return}
+      NET.follow=null;follow=follow===b.dataset.t?null:b.dataset.t;
       if(follow)map.setZoom(Math.max(map.getZoom(),16));renderFollow()})}
 }
 async function loadBoard(){
@@ -748,6 +750,7 @@ function initNet(){
   const cv=$("#net"),tip=$("#ntip");
   map.on("mousemove",e=>{const hit=netHit(e.containerPoint);NET.hover=hit;showTip(hit,e.containerPoint)});
   map.on("mouseout",()=>{NET.hover=null;showTip(null)});
+  map.on("dragstart",()=>{if(NET.follow||follow){NET.follow=null;follow=null;renderFollow()}});   // panning by hand releases a followed train
   map.on("click",e=>{const hit=netHit(e.containerPoint);if(hit&&hit.kind==="train"){NET.follow=hit.t.id;follow=null;renderFollow();
       if(map.getZoom()<13)map.setView(L_.latLng(hit.t.p[0],hit.t.p[1]),14)}});
   NET.poll();setInterval(()=>NET.poll(),5000);loadAlerts();setInterval(loadAlerts,120000);
