@@ -397,7 +397,7 @@ table.t td{padding:8px 14px;border-bottom:1px solid var(--line)}
         <div id="map"></div>
         <canvas id="net" aria-label="Estimated positions of all Swiss trains"></canvas>
         <svg id="ov" role="img" aria-label="Live line on aerial imagery"></svg>
-        <div class="mapui tl"><div class="views" id="views"><button data-v="ch">Switzerland</button><button data-v="line">Seetal line</button><button data-v="hochdorf">Hochdorf</button></div>
+        <div class="mapui tl"><div class="views" id="views"><button data-v="ch">Switzerland</button><button data-v="line">Seetal line</button><button data-v="hochdorf">Hochdorf</button><button data-v="fs">Field service</button></div>
           <div class="follow" id="follow"></div><div class="netbar" id="netbar">loading Swiss network…</div></div>
         <div class="mapui tr board" id="board"></div>
         <div class="mapui bl zones" id="zones" style="display:none"></div>
@@ -533,7 +533,7 @@ function buildMimic(){
   L_.tileLayer("https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg",
     {maxZoom:19,maxNativeZoom:19,attribution:'Imagery © <a href="https://www.swisstopo.admin.ch">swisstopo</a> · tracks © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · timetable, delays &amp; disruptions © <a href="https://opentransportdata.swiss">opentransportdata.swiss</a>'}).addTo(map);
   map.attributionControl.setPrefix(false);L_.control.zoom({position:"bottomright"}).addTo(map);
-  VIEWS.line=G.bounds;VIEWS.ch=[[45.82,5.95],[47.81,10.49]];
+  VIEWS.line=G.bounds;VIEWS.ch=[[45.82,5.95],[47.81,10.49]];VIEWS.fs=[[46.33,8.28],[47.16,8.99]];
   map.setView([47.1728,8.2935],14);
   ov=$("#ov");
   const defs='<defs><linearGradient id="beam" x1="0" x2="1"><stop offset="0" stop-color="#fff3c4" stop-opacity=".6"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></linearGradient></defs>';
@@ -751,12 +751,13 @@ function initNet(){
   map.on("mousemove",e=>{const hit=netHit(e.containerPoint);NET.hover=hit;showTip(hit,e.containerPoint)});
   map.on("mouseout",()=>{NET.hover=null;showTip(null)});
   map.on("dragstart",()=>{if(NET.follow||follow){NET.follow=null;follow=null;renderFollow()}});   // panning by hand releases a followed train
-  map.on("click",e=>{const hit=netHit(e.containerPoint);if(hit&&hit.kind==="train"){NET.follow=hit.t.id;follow=null;renderFollow();
+  map.on("contextmenu",e=>{openPlace({type:"loc",lat:e.latlng.lat,lon:e.latlng.lng})});   // any point: what if this track were closed?
+  map.on("click",e=>{const hit=netHit(e.containerPoint);if(hit&&hit.kind==="site"){openPlace({type:"site",site:hit.s});return}if(hit&&hit.kind==="train"){NET.follow=hit.t.id;follow=null;renderFollow();
       if(map.getZoom()<13)map.setView(L_.latLng(hit.t.p[0],hit.t.p[1]),14)}});
   NET.poll();setInterval(()=>NET.poll(),5000);loadAlerts();setInterval(loadAlerts,120000);
-  loadService();setInterval(loadService,30000);
+  loadService();setInterval(loadService,30000);loadField();setInterval(loadField,30000);
 }
-function netHit(pt){let best=null,bd=11;
+function netHit(pt){const fh=fieldHit(pt);if(fh)return fh;let best=null,bd=11;
   const tw=TWIN.active,u=tw?twinU():Math.min(1.4,(performance.now()-NET.at)/1000/NET.look);
   for(const t of tw?TWIN.trains:NET.trains){if(!tw&&t.line==="S9"&&inSeetal(t.p))continue;const q=map.latLngToContainerPoint(netPos(t,u));
     const d=Math.hypot(q.x-pt.x,q.y-pt.y);if(d<bd){bd=d;best={kind:"train",t}}}
@@ -775,6 +776,9 @@ function showTip(hit,pt){const tip=$("#ntip");if(!hit){tip.style.display="none";
       <div class="m">${t.at_stop?"at":"next"}: ${esc(t.next)} · ${esc(t.op)}</div>
       <div style="margin-top:3px;color:${delayCol(t)}">${t.rt?(m>0?`+${m}' late`:m<0?`${-m}' early`:"on time"):"no live data · scheduled"}</div>
       <div class="est">Position estimated from timetable + live delay. Click to follow.</div>`}
+  else if(hit.kind==="site"){const x=hit.s;h=`<b>${esc(x.name)}</b> <span class="m">${esc(x.line)}</span>
+      <div style="margin-top:3px;color:${FSCOL[x.twin_status]}">${x.tickets.length?x.tickets.length+" open ticket"+(x.tickets.length>1?"s":""):"no open ticket"}${x.risk_days!=null?` · reset predicted in ${x.risk_days.toFixed(0)} d`:""}</div>
+      <div class="est">Field service (Reparo, simulated). Click for details.</div>`}
   else{const a=hit.a;h=`<div class="warn">⚠ ${esc(a.header)}</div><div class="m">${esc(hit.s.name)}${a.lines.length?" · "+a.lines.map(esc).join(", "):""}</div>`}
   tip.innerHTML=h;tip.style.display="block";
   const W=$(".map-wrap").clientWidth;let x=pt.x+14,y=pt.y+14;if(x+290>W)x=pt.x-300;tip.style.left=x+"px";tip.style.top=y+"px"}
@@ -817,6 +821,7 @@ function drawNet(){
         c.fillStyle=col==="#3ddc84"?"#ffd54a":col;c.textAlign="left";c.fillText(lb,q.x+12,q.y-11)}}
     if(NET.follow===t.id){const sz=map.getSize();if(Math.hypot(q.x-sz.x/2,q.y-sz.y/2)>40)map.panBy([q.x-sz.x/2,q.y-sz.y/2],{animate:false})}
   }
+  drawField(c,W,H);
   if(NET.hover&&NET.hover.kind==="train"){const q=map.latLngToContainerPoint(netPos(NET.hover.t,u));showTip(NET.hover,{x:q.x,y:q.y})}
 }
 function renderNetbar(){const st=NET.status;if(!st)return;const el_=$("#netbar");
@@ -824,7 +829,8 @@ function renderNetbar(){const st=NET.status;if(!st)return;const el_=$("#netbar")
   const tr=NET.trains.filter(t=>!(t.line==="S9"&&inSeetal(t.p)));
   const late=tr.filter(t=>t.rt&&t.delay>=180).length;
   el_.innerHTML=`<span><i style="background:#3ddc84"></i>on time</span><span><i style="background:#ffd54a"></i>3–5'</span><span><i style="background:#ff9f43"></i>6–15'</span><span><i style="background:#ff4d4d"></i>&gt;15'</span><span><i style="background:#aab4be"></i>no live data</span>
-    <span style="color:#9aa4ae">${tr.length} trains in view · delays ${st.rt_age_s!=null?st.rt_age_s+" s old":"offline"}</span>`;
+    ${FS.available?`<span><i style="background:#c88a00;border-radius:0;transform:rotate(45deg)"></i>field service</span>`:""}
+    <span style="color:#9aa4ae">${tr.length} trains in view · delays ${st.rt_age_s!=null?st.rt_age_s+" s old":"offline"} · right-click a track to test a closure</span>`;
 }
 async function loadNetKpi(){try{const d=await (await fetch("/api/v1/network/trains")).json();const tr=d.trains;
   $("#kNet").textContent=tr.length.toLocaleString();
@@ -872,7 +878,7 @@ function drawClosure(c){const sc=TWIN.sc;if(!sc||!sc.asset_ll)return;const q=map
   c.beginPath();c.arc(q.x,q.y,11,0,7);c.fillStyle=closed?"#ff4d4d":"rgba(61,220,132,.25)";c.strokeStyle=closed?"#fff":"#3ddc84";c.lineWidth=2;c.fill();c.stroke();
   if(closed){c.fillStyle="#fff";c.fillRect(q.x-6,q.y-2,12,4)}
   c.font="600 11px Inter,sans-serif";c.textAlign="left";c.fillStyle=closed?"#ff8080":"#3ddc84";
-  c.fillText(`${sc.asset_id} ${closed?(sc.kind==="failure"?"failed · track closed":"work in progress · track closed"):TWIN.t<sc.start?"closes "+fmtHM(sc.start):"reopened "+fmtHM(sc.end)}`,q.x+15,q.y+4)}
+  c.fillText(`${sc.label||sc.asset_id} ${closed?(sc.kind==="failure"?"failed · track closed":"work in progress · track closed"):TWIN.t<sc.start?"closes "+fmtHM(sc.start):"reopened "+fmtHM(sc.end)}`,q.x+15,q.y+4)}
 function renderTwinbar(full=true){const sc=TWIN.sc,el_=$("#twinbar");if(!sc)return;
   if(full||!el_.firstChild){
     el_.innerHTML=`<span class="tag">DIGITAL TWIN</span><button id="twplay">${TWIN.playing?"❚❚":"▶"}</button><span class="clk" id="twclk"></span>
@@ -889,14 +895,18 @@ function renderTwinbar(full=true){const sc=TWIN.sc,el_=$("#twinbar");if(!sc)retu
   $("#twst").innerHTML=`${closed?`<b>track closed</b> until ${fmtHM(sc.end)}`:TWIN.t<sc.start?`closes at ${fmtHM(sc.start)}`:`<b class="ok">reopened</b> ${fmtHM(sc.end)}`} · ${aff} late trains in view`}
 function twinExit(){TWIN.active=false;TWIN.playing=false;TWIN.sc=null;TWIN.trains=[];$(".map-wrap").classList.remove("twin");NET.hover=null}
 
-async function loadPlan(){const id=S.sel;if(!id)return;const f=twForm(id);
-  try{const r=await fetch(`/api/v1/assets/${encodeURIComponent(id)}/twin${f.minutes?"?minutes="+f.minutes:""}`);
-    const d=r.ok?await r.json():{error:(await r.json()).detail||"unavailable"};if(id!==S.sel)return;
+/* what the twin works on: a monitored asset, or any point of the network */
+function twAsset(id){return {key:id,url:m=>`/api/v1/assets/${encodeURIComponent(id)}/twin${m?"?minutes="+m:""}`,body:{asset_id:id}}}
+function twPlace(lat,lon,status="OK",rul=null,mode="point"){const q=`lat=${lat}&lon=${lon}&status=${status}&mode=${mode}${rul!=null?"&rul_days="+rul:""}`;
+  return {key:`${mode}:${lat},${lon}`,url:m=>`/api/v1/twin/place?${q}${m?"&minutes="+m:""}`,body:{lat,lon,mode}}}
+async function loadPlan(){const tw=S.tw;if(!tw)return;const id=tw.key,f=twForm(id);
+  try{const r=await fetch(tw.url(f.minutes));
+    const d=r.ok?await r.json():{error:(await r.json()).detail||"unavailable"};if(!S.tw||id!==S.tw.key)return;
     d.asset_id=id;S.twinPlan=d;if(!f.minutes&&d.minutes)f.minutes=d.minutes;if(!f.start&&d.best)f.start=d.best.start;renderTwin()}catch(e){}}
 function twForm(id){S.twinForm=S.twinForm&&S.twinForm.id===id?S.twinForm:{id,kind:"planned",minutes:null,start:null,res:null};return S.twinForm}
-function renderTwin(){const box=$("#twin");if(!box)return;box.innerHTML=`<h4>When to intervene</h4>`+twinHTML();bindTwin()}
+function renderTwin(){if(S.place){renderPlace();return}const box=$("#twin");if(!box)return;box.innerHTML=`<h4>When to intervene</h4>`+twinHTML();bindTwin()}
 function twinHTML(){const d=S.twinPlan,f=S.twinForm;
-  if(!d||d.asset_id!==S.sel)return '<div class="muted">Playing the real service forward…</div>';
+  if(!d||!S.tw||d.asset_id!==S.tw.key)return '<div class="muted">Playing the real service forward…</div>';
   if(d.error)return `<div class="muted">${esc(d.error)}</div>`;
   if(!d.linked)return '<div class="muted">No real train runs over this asset.</div>';
   const b=d.best,nw=d.now,fl=d.failure_now,bestNow=b&&Math.abs(b.start-nw.start)<60;
@@ -938,11 +948,12 @@ function bindTwin(){const f=S.twinForm,d=S.twinPlan;if(!f||!d||d.error||!d.linke
   document.querySelectorAll("#twin details").forEach(x=>x.ontoggle=()=>{const k=x.dataset.k||"twmore";x.open?S.openSec.add(k):S.openSec.delete(k)});
   const run=async(btn,kind,start,minutes)=>{btn.disabled=true;const old=btn.innerHTML;btn.innerHTML='<span class="spin"></span> Simulating…';
     try{const r=await fetch("/api/v1/twin/scenarios",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({asset_id:S.sel,kind,start,minutes})});const sc=await r.json();
+        body:JSON.stringify({...S.tw.body,kind,start,minutes})});const sc=await r.json();
       if(!r.ok)throw new Error(sc.detail||"failed");
-      f.res=sc;TWIN.sc=sc;TWIN.t=sc.play_from;TWIN.ft=TWIN.ft2=0;TWIN.trains=[];TWIN.active=true;TWIN.playing=true;TWIN.last=0;
+      sc.label=S.place?placeName():S.sel;f.res=sc;TWIN.sc=sc;TWIN.t=sc.play_from;TWIN.ft=TWIN.ft2=0;TWIN.trains=[];TWIN.active=true;TWIN.playing=true;TWIN.last=0;
       NET.follow=null;follow=null;renderFollow();$(".map-wrap").classList.add("twin");renderTwinbar();twinFetch();
-      map.flyToBounds(VIEWS.line,{paddingTopLeft:[0,70],paddingBottomRight:[240,50],duration:.8});
+      if(S.place&&sc.asset_ll)map.flyTo(sc.asset_ll,12,{duration:.8});
+      else map.flyToBounds(VIEWS.line,{paddingTopLeft:[0,70],paddingBottomRight:[240,50],duration:.8});
       document.querySelector(".map-wrap").scrollIntoView({behavior:"smooth",block:"nearest"})}
     catch(e){toast("info","Digital twin",e.message);btn.innerHTML=old;btn.disabled=false}
     renderTwin()};
@@ -950,13 +961,59 @@ function bindTwin(){const f=S.twinForm,d=S.twinPlan;if(!f||!d||d.error||!d.linke
   const pf=$("#twplayFail");if(pf)pf.onclick=()=>run(pf,"failure",Date.now()/1000,d.mttr_min);
   const b=$("#twrun");if(b)b.onclick=()=>run(b,f.kind,f.start&&f.start>Date.now()/1000-120?f.start:Date.now()/1000,+($("#twmin")||{}).value||null)}
 
+/* ================================================================ field service (Reparo) and any point of the network */
+const FS={sites:[],available:false,url:"",show:true};
+const FSCOL={FAULT:"#eb0000",ALERT:"#e84e10",WATCH:"#c88a00",OK:"#00973b"};
+async function loadField(){try{const d=await (await fetch("/api/v1/fieldservice")).json();FS.available=d.available;FS.sites=d.sites||[];FS.url=d.url;
+  if(S.place&&S.place.type==="site"){const s=FS.sites.find(x=>x.code===S.place.site.code);if(s){S.place.site=s;renderPlace()}}renderNetbar()}catch(e){}}
+function drawField(c,W,H){const z=map.getZoom();
+  if(FS.show)for(const s of FS.sites){const q=map.latLngToContainerPoint([s.lat,s.lon]);if(q.x<-20||q.y<-20||q.x>W+20||q.y>H+20)continue;
+    const r=z<9?6:8,sel=S.place&&S.place.type==="site"&&S.place.site.code===s.code;
+    c.save();c.translate(q.x,q.y);c.rotate(Math.PI/4);c.fillStyle=FSCOL[s.twin_status];c.strokeStyle=sel?"#000":"#fff";c.lineWidth=sel?3:2;
+    c.fillRect(-r,-r,2*r,2*r);c.strokeRect(-r,-r,2*r,2*r);c.restore();
+    if(s.tickets.length){c.beginPath();c.arc(q.x+r+2,q.y-r-2,6.5,0,7);c.fillStyle="#000";c.fill();c.fillStyle="#fff";c.font="700 9px Inter,sans-serif";c.textAlign="center";c.fillText(s.tickets.length,q.x+r+2,q.y-r+1)}
+    if(z>=10||sel){c.font="600 11px Inter,sans-serif";c.textAlign="left";const tw=c.measureText(s.name).width+8;
+      c.fillStyle="rgba(255,255,255,.92)";c.fillRect(q.x+r+6,q.y-7,tw,15);c.fillStyle="#000";c.fillText(s.name,q.x+r+10,q.y+4)}}
+  if(S.place&&S.place.type==="loc"){const sn=S.twinPlan&&S.twinPlan.snapped,q=map.latLngToContainerPoint(sn||[S.place.lat,S.place.lon]);
+    c.beginPath();c.moveTo(q.x,q.y);c.arc(q.x,q.y-16,7,Math.PI*.8,Math.PI*.2);c.closePath();c.fillStyle="#eb0000";c.strokeStyle="#fff";c.lineWidth=2;c.fill();c.stroke();
+    c.beginPath();c.arc(q.x,q.y-16,2.6,0,7);c.fillStyle="#fff";c.fill()}}
+function fieldHit(pt){if(!FS.show)return null;let best=null,bd=12;
+  for(const s of FS.sites){const q=map.latLngToContainerPoint([s.lat,s.lon]);const d=Math.hypot(q.x-pt.x,q.y-pt.y);if(d<bd){bd=d;best={kind:"site",s}}}return best}
+const SITE_SENT={FAULT:"Out of service: an S1 ticket is open, trains are affected now.",ALERT:"At risk: a fault is open or a controller reset is predicted within two weeks.",
+  WATCH:"Something to follow: a minor ticket or a predicted reset later on.",OK:"No open ticket, nothing predicted."};
+function openPlace(p){S.sel=null;S.detail=null;clearInterval(watchTimer);renderSidebar();S.place=p;S.twinPlan=null;
+  const f5=x=>(+x).toFixed(5);
+  if(p.type==="site"){const s=p.site;S.tw=twPlace(f5(s.lat),f5(s.lon),s.twin_status,s.risk_days!=null?s.risk_days.toFixed(1):null,"station")}
+  else S.tw=twPlace(f5(p.lat),f5(p.lon),"OK");
+  twForm(S.tw.key);renderPlace();$("#inspector").classList.add("open");loadPlan()}
+function placeName(){const p=S.place;if(!p)return "";return p.type==="site"?p.site.name:(S.twinPlan&&S.twinPlan.near?"track near "+S.twinPlan.near:"picked point")}
+function renderPlace(){const p=S.place;if(!p)return;let h="";
+  if(p.type==="site"){const s=p.site,col=FSCOL[s.twin_status];
+    h=`<div class="ihead"><div class="aico"><svg width="26" height="26" viewBox="0 0 26 26"><rect x="6" y="6" width="14" height="14" transform="rotate(45 13 13)" fill="${col}" stroke="#fff" stroke-width="2"/></svg></div><div style="min-width:0">
+      <h3>${esc(s.name)} <span class="pill ${s.twin_status}">${s.twin_status}</span></h3><div class="sub">${esc(s.line)} · ${s.units} field units · ${s.km} km from the service base</div>
+      <div class="sub">Technical assistance (Reparo) · simulated installed base · the twin assumes a station-wide stop</div></div>
+      <button class="iconbtn close" onclick="closePlace()" aria-label="Close">✕</button></div>`;
+    h+=`<div class="isec"><div class="verdict ${s.twin_status}">${SITE_SENT[s.twin_status]}</div>`;
+    h+=s.tickets.map(t=>`<div class="reason"><i style="background:${t.severity==="S1"?"var(--fault)":t.severity==="S2"?"var(--alert)":"var(--watch)"}"></i><span><b>${esc(t.id)} · ${esc(t.severity)}</b> ${esc(t.symptom)}<br><span class="muted">${esc(t.ci)}${t.restore_left_h!=null?` · ${t.restore_left_h>=0?"restore within "+t.restore_left_h.toFixed(1)+" h":"restoration target missed"}`:""}</span></span></div>`).join("");
+    if(s.risk_days!=null)h+=`<div class="reason"><i style="background:var(--sec)"></i><span>Object controllers on firmware ${esc(s.oc_sw.join(", "))} are predicted to reset in <b>${s.risk_days.toFixed(1)} days</b> (32-bit counter wrap, PR-001). Every reset stops the trains for about 95 s.</span></div>`;
+    if(!s.tickets.length&&s.risk_days==null)h+=`<div class="muted">${s.tickets_90d} tickets in the last 90 days.</div>`;
+    h+=`<a class="btn" style="width:100%;justify-content:center;margin-top:6px;text-decoration:none" href="${esc(FS.url)}" target="_blank" rel="noopener">Open the assistance desk (Reparo) ↗</a></div>`}
+  else{h=`<div class="ihead"><div class="aico"><svg width="22" height="26" viewBox="0 0 22 26"><path d="M11 25C4 15 3 13 3 9a8 8 0 0 1 16 0c0 4-1 6-8 16z" fill="#eb0000" stroke="#fff" stroke-width="2"/><circle cx="11" cy="9" r="3" fill="#fff"/></svg></div><div style="min-width:0">
+      <h3>${esc(S.twinPlan&&S.twinPlan.near?"Track near "+S.twinPlan.near:"Picked point")}</h3><div class="sub">${(+p.lat).toFixed(4)}, ${(+p.lon).toFixed(4)} · right-click elsewhere to move it</div></div>
+      <button class="iconbtn close" onclick="closePlace()" aria-label="Close">✕</button></div>
+      <div class="isec"><div class="verdict OK">${S.twinPlan&&S.twinPlan.linked?`${S.twinPlan.trains_today} real trains pass here in 24 h. What if this track were closed?`:S.twinPlan?"No train runs within 60 m of this point: right-click closer to a track.":"Looking for the trains that pass here…"}</div>
+      <div class="muted" style="font-size:11.5px">${S.twinPlan&&S.twinPlan.linked?(S.twinPlan.tracks>1?`${S.twinPlan.tracks} parallel tracks here: closing one, the trains share the others.`:"Single track here: closing it cuts the line."):""} No sensor here, so the twin weighs only the train delay of the work.</div></div>`}
+  h+=`<div class="isec" id="twin"><h4>When to intervene</h4>${twinHTML()}</div>`;
+  $("#inspector").innerHTML=h;bindTwin()}
+function closePlace(){S.place=null;S.tw=null;$("#inspector").classList.remove("open");$("#inspector").innerHTML='<div class="insp-empty">Select an asset on the line or in the list.</div>'}
 /* ================================================================ guide */
 const GUIDE=[
  {t:"What Protego does",h:`Protego watches the signalling equipment of a railway line (points, track circuits, level crossings) and tells maintenance <b>what is going to break, when, and what it would cost the trains</b>.<br><br>
    <span class="gk"><i class="gr"></i>Real</span> every train in Switzerland, its live delay, rail disruptions, the track and the aerial imagery.<br>
    <span class="gk"><i class="gs"></i>Simulated</span> the sensors on the 11 assets of the Seetal line, because that data is never public.`},
  {sel:".map-wrap",t:"1 · The map",h:`Every dot is a <b>real train</b>, coloured by its live delay: <span style="color:#00973b">●</span> on time, <span style="color:#c88a00">●</span> 3–5′, <span style="color:#e84e10">●</span> 6–15′, <span style="color:#eb0000">●</span> more than 15′. Positions are estimated from the timetable.<br><br>
-   Press <b>Seetal line</b> to zoom on the monitored section: tracks turn <span style="color:#eb0000">red</span> when a train occupies them, <span style="color:#00973b">green</span> when a route is set.`},
+   Press <b>Seetal line</b> to zoom on the monitored section: tracks turn <span style="color:#eb0000">red</span> when a train occupies them, <span style="color:#00973b">green</span> when a route is set.<br><br>
+   <b>◆ Diamonds</b> are the stations looked after by the technical-assistance desk (Reparo): click one for its open tickets. <b>Right-click any track</b> in Switzerland to ask the twin what closing it would cost.`},
  {sel:"#sidebar",t:"2 · The equipment",h:`The 11 monitored assets and their status:<br><span class="pill OK">OK</span> healthy · <span class="pill WATCH">WATCH</span> drifting · <span class="pill ALERT">ALERT</span> close to its limit · <span class="pill FAULT">FAULT</span> failed.<br><br>The bar under each one is its <b>health</b>: 100 means as good as new.`},
  {sel:".kpis",t:"3 · How bad is today?",h:`<b>Open alarms</b> counts the assets in ALERT or FAULT. <b>Service at risk</b> counts the real trains per day that run over them: if one of those assets fails, those are the trains that stop.`},
  {sel:"#inspector",pre:()=>{if(!S.sel&&S.fleet&&S.fleet.assets.length)select(S.fleet.assets[0].asset_id)},t:"4 · Open an asset",h:`Click any asset (in the list or on the map). The first sentence says what is wrong and <b>how many days it has left</b> before it reaches its fault limit. The lines below are the measurements behind that verdict.<br><br>Technical details (live signal, 30-day trend, trains over it) are folded: open them with <b>+</b>.`},
@@ -1076,7 +1133,7 @@ function toast(level,title,text,asset){
 /* ================================================================ inspector */
 let watchTimer=null;
 async function select(id,open=true){
-  S.sel=id;renderSidebar();if(open)$("#inspector").classList.add("open");
+  S.place=null;S.sel=id;renderSidebar();if(open)$("#inspector").classList.add("open");
   clearInterval(watchTimer);
   const ping=()=>fetch("/api/v1/watch/"+encodeURIComponent(id),{method:"POST"}).catch(()=>{});
   ping();watchTimer=setInterval(()=>{ping();loadSvc()},10000);
@@ -1085,7 +1142,7 @@ async function select(id,open=true){
 async function loadDetail(){
   if(!S.sel)return;
   const r=await fetch("/api/v1/assets/"+encodeURIComponent(S.sel));if(!r.ok)return;
-  const first=!S.detail||S.detail.asset_id!==S.sel;S.detail=await r.json();twForm(S.sel);renderInspector();loadSvc();if(first||!S.twinPlan||S.twinPlan.asset_id!==S.sel)loadPlan();
+  const first=!S.detail||S.detail.asset_id!==S.sel;S.detail=await r.json();S.tw=twAsset(S.sel);twForm(S.sel);renderInspector();loadSvc();if(first||!S.twinPlan||S.twinPlan.asset_id!==S.sel)loadPlan();
 }
 async function loadSvc(){const id=S.sel;if(!id)return;
   try{const d=await (await fetch("/api/v1/assets/"+encodeURIComponent(id)+"/service")).json();if(id!==S.sel)return;

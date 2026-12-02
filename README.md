@@ -56,7 +56,15 @@ The console opens at http://127.0.0.1:8820. It shows:
   compares *work now*, *the best slot in the next 24 h* (cost of the work
   there plus the risk that the asset fails first, from its condition) and
   *failure now*, then replays the chosen scenario on the map with a time
-  slider.
+  slider. **Right-click any track in Switzerland** to ask the same question
+  there: the point snaps to the nearest OSM track and the twin counts the
+  parallel tracks (closing one of two slows the trains, closing a single
+  track cuts the line).
+- **Field service**: the stations looked after by the technical-assistance
+  desk of [Reparo](https://github.com/bbaldini/reparo) appear as diamonds,
+  coloured by open tickets and predicted controller resets, with the twin
+  on each. Run `python -m reparo.server` next to Protego (or set
+  `REPARO_URL`); without it the layer is simply empty.
 - **Monitored section**: the real line on swisstopo aerial imagery (pan and
   zoom down to single tracks), fed by the interlocking diagnostic gateway.
   It shows occupied sections, set routes, point blades, signals and

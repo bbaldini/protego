@@ -69,6 +69,11 @@ Digital twin (BL1.5, SYS-046), same set-up:
    panel lists every affected train with its wait and delay at
    destination.
 3. *Back to live* returns to the live network.
+4. With Reparo running (SYS-048): *Field service* view shows its stations
+   as diamonds; Göschenen is red with an open S1 ticket; its panel lists
+   the ticket and runs the twin for a station-wide stop.
+5. Right-click a track (SYS-047): the panel says how many trains pass in
+   24 h and how many parallel tracks there are, then compares the slots.
 
 Historical view (BL1.0):
 

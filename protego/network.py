@@ -401,7 +401,7 @@ class Network:
         return out
 
     # ------------------------------------------------------------------ assets <-> real service
-    def link_asset(self, aid: str, lat: float, lon: float) -> list[tuple[int, int, float]]:
+    def link_asset(self, aid: str, lat: float, lon: float, radius: float = NEAR_ASSET_M) -> list[tuple[int, int, float]]:
         """Consecutive stop pairs whose track passes within NEAR_ASSET_M of the asset -> (a, b, fraction)."""
         if aid in self._asset_links:
             return self._asset_links[aid]
@@ -427,7 +427,7 @@ class Network:
                     d = math.hypot(x0 + u * dx - x, y0 + u * dy - y)
                     if d < best[0]:
                         best = (d, (p.cum[i] + u * math.sqrt(L2)) / (p.cum[-1] or 1.0))
-                if best[0] <= NEAR_ASSET_M:
+                if best[0] <= radius:
                     links.append((a, b, best[1]))
         self._asset_links[aid] = links
         return links

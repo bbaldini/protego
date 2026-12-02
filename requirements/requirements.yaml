@@ -193,6 +193,17 @@ requirements:
     verification: D
     evidence: docs/05-vv-plan.md
     baseline: BL1.5
+  - id: SYS-047
+    text: "The twin shall work on any point of the Swiss network picked on the map, counting the parallel tracks there: closing one of several tracks slows the trains, closing a single track cuts the line."
+    parent: STK-01
+    verification: T
+    baseline: BL1.5
+  - id: SYS-048
+    text: "The map shall show the stations of the technical-assistance desk (Reparo) with their open tickets and predicted resets, and run the twin on them."
+    parent: STK-01
+    verification: D
+    evidence: docs/05-vv-plan.md
+    baseline: BL1.5
 
   # --- hardware (allocated to the industrial baseline) -------------------------
   - id: SYS-050

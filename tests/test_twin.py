@@ -79,6 +79,17 @@ def test_late_vehicle_delays_its_next_trip(tmp_path):
     assert pos["U0"]["held"] and pos["U0"]["next"] == "Aheim" and pos["U0"]["extra"] == 1650   # 27.5 min
 
 
+@pytest.mark.req("SYS-047")
+def test_closing_one_of_two_tracks_slows_trains_instead_of_stopping_them(tmp_path):
+    trips = [up(f"U{k}", "S9", H10 + 1800 * k) for k in range(5)] + \
+            [down(f"D{k}", "S8", H10 + 900 + 1800 * k) for k in range(5)]
+    net, tw, links = make(tmp_path, trips)
+    single = tw.simulate(links, at(10), 45, "planned", tracks=1)
+    double = tw.simulate(links, at(10), 45, "planned", tracks=2)
+    # trains 20 min apart easily share the remaining track: nobody waits
+    assert single.delay_min > 60 and double.runs == []
+
+
 @pytest.mark.req("SYS-045")
 def test_plan_moves_work_out_of_service_unless_the_asset_is_failing(tmp_path):
     trips = [up(f"U{k}", "S9", H10 + 1800 * k) for k in range(5)] + \

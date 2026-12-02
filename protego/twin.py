@@ -12,7 +12,9 @@ is a planning assumption that a product would calibrate on the operator's data):
 1. hold      a train that would pass the asset while the track is closed waits at
              the last station before it, until the track reopens;
 2. headway   after reopening, held trains pass one at a time, HEADWAY_S apart, in
-             the order they arrived (one track: both directions share it);
+             the order they arrived (one track: both directions share it). Where
+             the line has more tracks (tracks.py) closing one does not cut it: the
+             trains share the tracks left open, SHARED_HEADWAY_S apart;
 3. recovery  downstream, the extra delay shrinks by RECOVERY of the scheduled
              running time of each section (timetable supplement) and by the
              scheduled dwell beyond MIN_DWELL_S at each stop;
@@ -39,6 +41,7 @@ from dataclasses import dataclass, field
 from .network import MTTR_MIN, Network, Trip, ease_inv, station_of
 
 HEADWAY_S = 180.0
+SHARED_HEADWAY_S = 240.0        # one track left for both directions: crossovers, slower running
 RECOVERY = 0.05
 MIN_DWELL_S = 30.0
 MIN_TURN_S = 300.0
@@ -162,8 +165,12 @@ class Twin:
                 return u
         return None
 
-    def simulate(self, links: dict, start: float, minutes: float, kind: str = "planned") -> Result:
-        """Close the track over the asset for `minutes` from `start` and play the service forward."""
+    def simulate(self, links: dict, start: float, minutes: float, kind: str = "planned", tracks: int = 1) -> Result:
+        """Close one track over the asset for `minutes` from `start` and play the service forward.
+
+        `tracks` = parallel tracks at that point. With one track the line is cut: trains wait
+        for the reopening. With more, the trains share the tracks left open, one every
+        SHARED_HEADWAY_S / open tracks, and queue only if they come faster than that."""
         end = start + minutes * 60
         res = Result(start, end, kind)
         if not links:
@@ -202,7 +209,10 @@ class Twin:
                 enumerate(self._passages(links, start, end + 6 * 3600))]
         heapq.heapify(heap)
         n = len(heap)
-        free_at = end                       # time the track is next available
+        open_ = max(0, tracks - 1)
+        normal_h = HEADWAY_S / max(1, tracks)
+        closed_h = SHARED_HEADWAY_S / open_ if open_ else None
+        free_at = end if not open_ else start      # time the line is next available
         while heap:
             when, _, t, i, f = heapq.heappop(heap)
             a0, d0 = baseline(t)
@@ -213,14 +223,15 @@ class Twin:
                 n += 1
                 heapq.heappush(heap, (now_when, n, t, i, f))
                 continue
-            if when >= free_at:              # track free: runs as planned, occupies it for one headway
+            gap = closed_h if (closed_h and when < end) else normal_h
+            if when >= free_at:              # line free: runs as planned, occupies it for one headway
                 if when > end + 2 * HEADWAY_S and not runs:
                     break
-                free_at = when + HEADWAY_S
+                free_at = when + gap
                 continue
             to_asset = when - dep_in[i]
             go = max(dep_in[i], free_at - to_asset)      # leave so as to reach the asset when it is free
-            free_at = go + to_asset + HEADWAY_S
+            free_at = go + to_asset + (closed_h if (closed_h and go + to_asset < end) else normal_h)
             arr, dep = list(arr_in), list(dep_in)
             dep[i] = go
             self._propagate(t, arr, dep, a0, d0, i)
@@ -241,7 +252,7 @@ class Twin:
 
     def plan(self, links: dict, kind: str, status: str, rul_days: float | None,
              now: float | None = None, minutes: float | None = None,
-             horizon_h: float = 24, step_min: float = 10) -> dict:
+             horizon_h: float = 24, step_min: float = 10, tracks: int = 1) -> dict:
         """Compare intervening now with the best slot in the next `horizon_h` hours.
 
         cost(slot) = delay of the planned work at that slot
@@ -252,12 +263,12 @@ class Twin:
         mttr = MTTR_MIN.get(kind, 90)
         lam = self.hazard_per_day(status, rul_days)
         # cost of an unplanned failure, sampled every 30 min over the horizon
-        fail = [(t, self.simulate(links, t, mttr, "failure").delay_min)
+        fail = [(t, self.simulate(links, t, mttr, "failure", tracks).delay_min)
                 for t in _frange(now, now + horizon_h * 3600, 1800)]
         fcost = [c for _, c in fail]
         slots = []
         for s in _frange(now, now + horizon_h * 3600, step_min * 60):
-            r = self.simulate(links, s, minutes, "planned")
+            r = self.simulate(links, s, minutes, "planned", tracks)
             wait_d = (s - now) / 86400
             p = 1.0 if math.isinf(lam) and s > now else (0.0 if s <= now else 1 - math.exp(-lam * wait_d))
             k = bisect.bisect_right([t for t, _ in fail], s)
@@ -266,9 +277,9 @@ class Twin:
                           "p_fail_before": p, "risk_min": p * exp_fail,
                           "cost_min": r.delay_min + p * exp_fail})
         best = min(slots, key=lambda x: (round(x["cost_min"], 1), x["start"])) if slots else None
-        r_now = self.simulate(links, now, minutes, "planned")
-        r_fail = self.simulate(links, now, mttr, "failure")
-        return {"minutes": minutes, "mttr_min": mttr,
+        r_now = self.simulate(links, now, minutes, "planned", tracks)
+        r_fail = self.simulate(links, now, mttr, "failure", tracks)
+        return {"minutes": minutes, "mttr_min": mttr, "tracks": tracks,
                 "hazard_per_day": None if math.isinf(lam) else lam,
                 "now": r_now.summary(), "failure_now": r_fail.summary(),
                 "best": _round(best),

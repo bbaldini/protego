@@ -21,6 +21,7 @@ from .layout import layout_json
 from .sbb import Board
 from .network import MTTR_MIN, Network
 from .twin import WORK_MIN, Twin
+from .tracks import TrackIndex
 from .geo import load_geo
 from .protocol import NodeState, Rejected, Verifier
 from .store import Store
@@ -321,6 +322,31 @@ def create_app(db_path: str = ":memory:", keys=None) -> FastAPI:
             raise HTTPException(503, "Swiss timetable not loaded (tools/build_rail.py)")
         return match[0], {(a, b): f for a, b, f in net.link_asset(aid, *ll)}
 
+    track_index = TrackIndex()
+
+    def place_links(lat: float, lon: float, mode: str = "point"):
+        """Any point of the Swiss network.
+
+        station: everything through the station is stopped (e.g. its object controller failed),
+                 trains whose track passes within 60 m, one closure for all.
+        point:   one track at a point picked on the map: snapped to the nearest OSM track, only
+                 the line through it (25 m), and the parallel tracks there stay open."""
+        if not net.available:
+            raise HTTPException(503, "Swiss timetable not loaded (tools/build_rail.py)")
+        if not (45.7 <= lat <= 48.0 and 5.8 <= lon <= 10.6):
+            raise HTTPException(400, "lat/lon outside Switzerland")
+        tracks, radius = 1, 60.0
+        if mode == "point":
+            sn = track_index.snap(lat, lon)
+            if sn is None:
+                return f"loc:{lat:.5f},{lon:.5f}", None, {}, 1, (lat, lon)
+            lat, lon, tracks = sn
+            radius = 25.0
+        key = f"{mode}:{lat:.5f},{lon:.5f}"
+        near = min(net.stops, key=lambda x: (x[2] - lat) ** 2 + ((x[3] - lon) * 0.68) ** 2)
+        links = {(a, b): f for a, b, f in net.link_asset(key, lat, lon, radius)}
+        return key, near[1], links, tracks, (lat, lon)
+
     def run_view(r) -> dict:
         st = lambda i: net.stops[r.trip.stops[i]][1]  # noqa: E731
         return {"id": r.trip.key, "label": r.trip.label, "to": r.trip.to, "from": st(0), "cause": r.cause,
@@ -341,15 +367,78 @@ def create_app(db_path: str = ":memory:", keys=None) -> FastAPI:
         with net._lock:
             p = twin.plan(links, a["kind"], a["status"], a.get("rul_days"), minutes=minutes)
         p.update(asset_id=asset_id, status=a["status"], rul_days=a.get("rul_days"), linked=bool(links))
-        plan_cache.clear()
+        if len(plan_cache) > 64:
+            plan_cache.clear()
         plan_cache[key] = (time.time(), p)
+        return p
+
+    reparo = {"at": 0.0, "data": None}
+    REPARO_URL = os.environ.get("REPARO_URL", "http://127.0.0.1:8830").rstrip("/")
+    TWIN_STATUS = {"alarm": "FAULT", "degraded": "ALERT", "minor": "WATCH", "watch": "WATCH", "ok": "OK"}
+
+    @app.get("/api/v1/fieldservice")
+    def fieldservice():
+        """Installed base and open tickets of the technical-assistance desk (Reparo), for the map."""
+        if reparo["data"] is not None and time.time() - reparo["at"] < 30:
+            return reparo["data"]
+        try:
+            import httpx
+            lines = httpx.get(f"{REPARO_URL}/api/map", timeout=3).json()
+            queue = httpx.get(f"{REPARO_URL}/api/queue", timeout=3).json()
+        except Exception as e:  # Reparo not running: the layer is simply empty
+            data = {"available": False, "url": REPARO_URL, "error": type(e).__name__}
+        else:
+            sites = []
+            for ln in lines:
+                for st in ln["stations"]:
+                    if st.get("lat") is None:
+                        continue
+                    status = TWIN_STATUS.get(st["status"], "OK")
+                    rul = st.get("risk_days")
+                    if st["status"] == "watch" and rul is not None and rul < 14:
+                        status = "ALERT"
+                    tickets = [{k: q.get(k) for k in ("id", "ci", "kind", "severity", "symptom", "opened",
+                                                      "restore_left_h", "restore_due")}
+                               for q in queue if q["site"] == st["code"]]
+                    sites.append({**st, "line": ln["name"], "line_kind": ln["kind"], "twin_status": status,
+                                  "tickets": tickets})
+            data = {"available": True, "url": REPARO_URL, "sites": sites}
+        reparo.update(at=time.time(), data=data)
+        return data
+
+    @app.get("/api/v1/twin/place")
+    def twin_place(lat: float, lon: float, kind: str = "point_machine", status: str = "OK",
+                   rul_days: float | None = None, minutes: float | None = None, mode: str = "point"):
+        """The same decision for any point of the network (a station of the field-service base,
+        or a point picked on the map). Condition comes from the caller.  # implements: SYS-045"""
+        if kind not in MTTR_MIN or status not in ("OK", "WATCH", "ALERT", "FAULT"):
+            raise HTTPException(400, "kind or status not recognised")
+        key, near, links, tracks, ll = place_links(lat, lon, "station" if mode == "station" else "point")
+        ck = (key, kind, status, rul_days, minutes, net._rt_ver)
+        hit = plan_cache.get(ck)
+        if hit and time.time() - hit[0] < 120:
+            return hit[1]
+        with net._lock:
+            p = twin.plan(links, kind, status, rul_days, minutes=minutes, tracks=tracks)
+        p.update(asset_id=key, near=near, snapped=ll, mode=mode, status=status, rul_days=rul_days, linked=bool(links),
+                 trains_today=len(twin._passages(links, time.time() - 12 * 3600, time.time() + 12 * 3600)))
+        plan_cache[ck] = (time.time(), p)
         return p
 
     @app.post("/api/v1/twin/scenarios")
     async def twin_run(request: Request):
         """Run one scenario: close the track over an asset from `start` for `minutes`.  # implements: SYS-044"""
         b = await request.json()
-        a, links = asset_links(str(b.get("asset_id", "")))
+        if b.get("lat") is not None:
+            try:
+                lat, lon = float(b["lat"]), float(b["lon"])
+            except (TypeError, ValueError, KeyError):
+                raise HTTPException(400, "lat and lon must be numbers")
+            key, _, links, tracks, ll = place_links(lat, lon, "station" if b.get("mode") == "station" else "point")
+            k = b.get("asset_kind") if b.get("asset_kind") in MTTR_MIN else "point_machine"
+            a = {"asset_id": key, "kind": k, "ll": ll}
+        else:
+            a, links = asset_links(str(b.get("asset_id", "")))
         kind = "failure" if b.get("kind") == "failure" else "planned"
         try:
             start = float(b.get("start") or time.time())
@@ -359,13 +448,14 @@ def create_app(db_path: str = ":memory:", keys=None) -> FastAPI:
         minutes = minutes or (MTTR_MIN if kind == "failure" else WORK_MIN).get(a["kind"], 60)
         if not 1 <= minutes <= 24 * 60 or abs(start - time.time()) > 36 * 3600:
             raise HTTPException(400, "minutes 1..1440, start within 36 h")
+        tracks = tracks if b.get("lat") is not None else 1
         with net._lock:
-            r = twin.simulate(links, start, minutes, kind)
+            r = twin.simulate(links, start, minutes, kind, tracks)
         sid = f"sc-{int(time.time() * 1000) % 10**9}"
         scenarios[sid] = r
         while len(scenarios) > 12:
             scenarios.pop(next(iter(scenarios)))
-        ll = asset_ll(a["asset_id"])
+        ll = a.get("ll") or asset_ll(a["asset_id"])
         last = max([x.arr[-1] for x in r.runs] + [r.end])
         return {"id": sid, "asset_id": a["asset_id"], "asset_ll": ll, **r.summary(),
                 "trains": [run_view(x) for x in r.runs], "play_from": start - 300, "play_to": last + 300}
