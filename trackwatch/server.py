@@ -145,7 +145,7 @@ def create_app(db_path: str = ":memory:", keys=None) -> FastAPI:
         yield
         task.cancel()
 
-    app = FastAPI(title="Priori — signalling remote diagnostics", version="2.0.0", lifespan=lifespan)
+    app = FastAPI(title="TrackWatch — signalling remote diagnostics", version="2.0.0", lifespan=lifespan)
     app.state.store, app.state.verifier = store, verifier
 
     # ------------------------------------------------------------------ ingest
@@ -306,8 +306,8 @@ def create_app(db_path: str = ":memory:", keys=None) -> FastAPI:
 
 def main():
     import uvicorn
-    db = os.environ.get("PRIORI_DB", "priori.db")
-    port = int(os.environ.get("PRIORI_PORT", "8820"))
+    db = os.environ.get("TRACKWATCH_DB", "trackwatch.db")
+    port = int(os.environ.get("TRACKWATCH_PORT", "8820"))
     uvicorn.run(create_app(db), host="127.0.0.1", port=port, log_level="warning")
 
 

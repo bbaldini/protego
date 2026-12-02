@@ -16,8 +16,8 @@ def pytest_configure(config):
 def demo():
     """A full 30-day fleet simulation pushed through the real HTTP API."""
     from fastapi.testclient import TestClient
-    from priori import sim
-    from priori.server import create_app
+    from trackwatch import sim
+    from trackwatch.server import create_app
 
     client = TestClient(create_app(":memory:"))
     fleet, loggers, rng = sim.run(

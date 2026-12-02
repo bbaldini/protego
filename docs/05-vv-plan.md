@@ -24,7 +24,7 @@ Current matrix: [generated/traceability.md](generated/traceability.md).
 
 ## Demonstration (SYS-040, SYS-041, SYS-042)
 
-Live console (BL1.3): `python -m priori.demo`.
+Live console (BL1.3): `python -m trackwatch.demo`.
 
 1. The line diagram updates several times per second: occupied sections in
    red, set routes in green, point blades, signals, barriers and trains.
@@ -45,7 +45,7 @@ Live console (BL1.3): `python -m priori.demo`.
 
 Historical view (BL1.0):
 
-1. `python -m priori.server` and `python -m priori.sim --days 30`.
+1. `python -m trackwatch.server` and `python -m trackwatch.sim --days 30`.
 2. Console shows 11 assets on 3 sites; expected classification:
    PM-201 FAULT (failed throw, curve shown in red), PM-101 ALERT
    (running current and throw time), LC-301 ALERT (gearbox, battery on

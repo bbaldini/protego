@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 
-from priori.analytics import LIMITS, assess
-from priori.assets import DAY, PointMachine, Weather
-from priori.datalogger import extract
+from trackwatch.analytics import LIMITS, assess
+from trackwatch.assets import DAY, PointMachine, Weather
+from trackwatch.datalogger import extract
 
 
 def pm_history(days, wear, seed=3, period=1800.0):

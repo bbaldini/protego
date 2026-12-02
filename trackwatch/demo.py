@@ -1,6 +1,6 @@
 """One command demo: fresh server + 30 days of history + live trains, console opens in the browser.
 
-    python -m priori.demo [--port 8820] [--days 30] [--no-browser]
+    python -m trackwatch.demo [--port 8820] [--days 30] [--no-browser]
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def main():
     ap.add_argument("--no-browser", action="store_true")
     args = ap.parse_args()
 
-    db = os.path.join(tempfile.gettempdir(), "priori-demo.db")
+    db = os.path.join(tempfile.gettempdir(), "trackwatch-demo.db")
     for suffix in ("", "-journal"):
         with contextlib.suppress(FileNotFoundError):
             os.remove(db + suffix)

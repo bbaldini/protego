@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from priori.protocol import Rejected, Verifier, make_envelope
+from trackwatch.protocol import Rejected, Verifier, make_envelope
 
 KEYS = {"k-a": ("node-a", b"secret-a"), "k-b": ("node-b", b"secret-b")}
 REC = [{"asset_id": "PM-1", "kind": "point_machine", "ts": 1.0, "f": {"i_run": 2.1}}]
@@ -84,7 +84,7 @@ def test_attacks_rejected_and_audited(demo):
 @pytest.mark.req("SYS-026")
 def test_replay_protection_survives_server_restart(tmp_path):
     from fastapi.testclient import TestClient
-    from priori.server import create_app
+    from trackwatch.server import create_app
 
     db = str(tmp_path / "srv.db")
     keys = {"k-a": ("node-a", b"secret-a")}

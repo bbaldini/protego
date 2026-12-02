@@ -26,7 +26,7 @@ import numpy as np
 
 from .layout import LEGS_EAST, LEVEL_CROSSINGS, PIECES, POINTS, TRACK_CIRCUITS
 
-TRAIN_LEN = 2.6
+TRAIN_LEN = 4.0
 VMAX, ACC, DEC = 1.4, 0.16, 0.28      # schematic units / s, / s^2
 STRIKE_IN = 30.0                      # LC closes when a train is this far away
 SPEED_FACTOR = 6                      # train motion is accelerated for the demo

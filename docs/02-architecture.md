@@ -55,14 +55,14 @@ and train positions, with the same signed envelope as the dataloggers.
 
 | Component | File | Runs on |
 |---|---|---|
-| Asset models (simulated sensors) | `priori/assets.py` | test bench |
-| Simulated line: trains, toy interlocking | `priori/world.py`, `priori/layout.py` | test bench |
-| One-command demo | `priori/demo.py` | test bench |
-| Feature extraction, store & forward, signing | `priori/datalogger.py` | site datalogger |
-| Message envelope and verification | `priori/protocol.py` | both ends |
-| Storage | `priori/store.py` | server |
-| Condition monitoring | `priori/analytics.py` | server |
-| REST API + console | `priori/server.py`, `dashboard/` | server |
+| Asset models (simulated sensors) | `trackwatch/assets.py` | test bench |
+| Simulated line: trains, toy interlocking | `trackwatch/world.py`, `trackwatch/layout.py` | test bench |
+| One-command demo | `trackwatch/demo.py` | test bench |
+| Feature extraction, store & forward, signing | `trackwatch/datalogger.py` | site datalogger |
+| Message envelope and verification | `trackwatch/protocol.py` | both ends |
+| Storage | `trackwatch/store.py` | server |
+| Condition monitoring | `trackwatch/analytics.py` | server |
+| REST API + console | `trackwatch/server.py`, `dashboard/` | server |
 
 ## Interfaces
 
