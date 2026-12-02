@@ -104,6 +104,11 @@ class Trip:
     stops: list[int]
     arr: list[float]
     dep: list[float]
+    day: str = ""                   # service date YYYYMMDD: trip ids repeat every day
+
+    @property
+    def key(self) -> str:
+        return f"{self.tid}@{self.day}"
 
     @property
     def label(self) -> str:
@@ -171,7 +176,8 @@ class Network:
              paths_file: Path | None = None):
         today = today or dt.datetime.now(TZ).date()
         if files is None:
-            files = [CACHE / f"rail-{d:%Y%m%d}.json.gz" for d in (today - dt.timedelta(days=1), today)]
+            files = [CACHE / f"rail-{d:%Y%m%d}.json.gz" for d in (today - dt.timedelta(days=1), today,
+                                                                    today + dt.timedelta(days=1))]
         stops: dict[str, int] = {}
         S: list = []
         trips: list[Trip] = []
@@ -192,7 +198,7 @@ class Network:
                 tid, line, cat, num, to, op, st = t[:7]
                 route = t[7] if len(t) > 7 else ""
                 trips.append(Trip(tid, line, cat, num, to, op, route, [loc[s] for s, _, _ in st],
-                                  [base + a for _, a, _ in st], [base + b for _, _, b in st]))
+                                  [base + a for _, a, _ in st], [base + b for _, _, b in st], f"{day:%Y%m%d}"))
             self.source = doc.get("source", "")
         trips.sort(key=lambda t: t.dep[0])
         pp = paths_file or CACHE / "paths.json.gz"
@@ -247,7 +253,7 @@ class Network:
             return
         try:
             ts, tu = gtfsrt.trip_updates(self._get(RT_URL, key))
-            tu = {k: v for k, v in tu.items() if k in self._rail_trips} if self._rail_trips else tu
+            tu = {k: v for k, v in tu.items() if v["trip"] in self._rail_trips} if self._rail_trips else tu
             with self._lock:
                 self.rt, self.rt_ts = tu, float(ts or time.time())
                 self._rt_ver += 1
@@ -284,10 +290,10 @@ class Network:
     # ------------------------------------------------------------------ positions
     def effective(self, t: Trip) -> tuple[list[float], list[float], bool, bool]:
         """Scheduled times shifted by the real delay -> (arr, dep, has_realtime, canceled)."""
-        e = self._eff.get(t.tid)
+        e = self._eff.get(t.key)
         if e is not None:
             return e
-        u = self.rt.get(t.tid)
+        u = self.rt.get(t.key) or self.rt.get(t.tid)       # updates without a start date: any instance
         if not u:
             e = (t.arr, t.dep, False, False)
         else:
@@ -305,7 +311,7 @@ class Network:
                 arr.append(a)
                 dep.append(d)
             e = (arr, dep, True, u["canceled"])
-        self._eff[t.tid] = e
+        self._eff[t.key] = e
         return e
 
     def locate(self, t: Trip, now: float):
@@ -352,7 +358,7 @@ class Network:
                     continue
                 b = self.locate(t, now + LOOKAHEAD_S) or a
                 nx = self.stops[t.stops[a["next"]]]
-                out.append({"id": t.tid, "label": t.label, "line": t.line, "cat": t.cat, "to": t.to,
+                out.append({"id": t.key, "label": t.label, "line": t.line, "cat": t.cat, "to": t.to,
                             "op": t.op, "delay": a["delay"], "rt": a["rt"], "at_stop": a["at_stop"],
                             "next": nx[1], "p": [round(a["lat"], 6), round(a["lon"], 6), round(a["hd"])],
                             "p2": [round(b["lat"], 6), round(b["lon"], 6), round(b["hd"])]})
@@ -361,7 +367,7 @@ class Network:
         return out
 
     def status(self) -> dict:
-        return {"available": self.available, "date": self.loaded_for, "trips_today": len(self.trips),
+        return {"available": self.available, "date": self.loaded_for, "trips_today": sum(t.day == self.loaded_for.replace("-", "") for t in self.trips),
                 "realtime_trips": len(self.rt), "rt_age_s": round(time.time() - self.rt_ts) if self.rt_ts else None,
                 "alerts": len(self.alerts_raw), "sa_age_s": round(time.time() - self.sa_ts) if self.sa_ts else None,
                 "errors": dict(self.error), "online": self.online, "source": self.source}
@@ -444,7 +450,7 @@ class Network:
                     when = dep[i] + ease_inv(f) * (arr[i + 1] - dep[i])
                     if t0 <= when <= t1:
                         out.append({"t": when, "label": t.label, "to": t.to, "delay": round(dep[i] - t.dep[i]),
-                                    "rt": rt, "canceled": canceled, "id": t.tid})
+                                    "rt": rt, "canceled": canceled, "id": t.key})
                     break
         out.sort(key=lambda r: r["t"])
         return out

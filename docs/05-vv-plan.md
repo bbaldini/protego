@@ -57,6 +57,19 @@ two API keys in place:
    a failure now would cause. *Service at risk* sums it over the assets in
    ALERT or FAULT.
 
+Digital twin (BL1.5, SYS-046), same set-up:
+
+1. Select PM-101: *Digital twin* compares planned work now, the best slot
+   in the next 24 h (with the probability that the asset fails first) and
+   a failure now; the bar chart shows the cost of starting the work at
+   each time of day.
+2. Choose *Failure*, start now, *Play it on the map*: the map switches to
+   the twin, the asset is marked as failed, held trains pulse red at the
+   station where they wait, released trains carry their extra delay. The
+   panel lists every affected train with its wait and delay at
+   destination.
+3. *Back to live* returns to the live network.
+
 Historical view (BL1.0):
 
 1. `python -m protego.server` and `python -m protego.sim --days 30`.

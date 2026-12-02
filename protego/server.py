@@ -19,7 +19,8 @@ from .analytics import LIMITS, STATUS_ORDER, assess
 from .config import GATEWAYS, SITES, dev_keys
 from .layout import layout_json
 from .sbb import Board
-from .network import Network
+from .network import MTTR_MIN, Network
+from .twin import WORK_MIN, Twin
 from .geo import load_geo
 from .protocol import NodeState, Rejected, Verifier
 from .store import Store
@@ -305,6 +306,90 @@ def create_app(db_path: str = ":memory:", keys=None) -> FastAPI:
         im["alerts"] = net.alerts_near(*ll, radius_m=8000)
         im["available"] = True
         return im
+
+    # ------------------------------------------------------------------ digital twin (what-if)
+    twin = Twin(net)
+    scenarios: dict[str, object] = {}
+    plan_cache: dict[tuple, tuple] = {}
+
+    def asset_links(aid: str):
+        match = [a for a in fleet_cached()["assets"] if a["asset_id"] == aid]
+        ll = asset_ll(aid)
+        if not match or not ll:
+            raise HTTPException(404, "unknown asset")
+        if not net.available:
+            raise HTTPException(503, "Swiss timetable not loaded (tools/build_rail.py)")
+        return match[0], {(a, b): f for a, b, f in net.link_asset(aid, *ll)}
+
+    def run_view(r) -> dict:
+        st = lambda i: net.stops[r.trip.stops[i]][1]  # noqa: E731
+        return {"id": r.trip.key, "label": r.trip.label, "to": r.trip.to, "from": st(0), "cause": r.cause,
+                "held_at": st(r.held_at) if r.held_at is not None else None,
+                "held_from": r.dep0[r.held_at] if r.held_at is not None else None,
+                "held_min": round(r.held_s / 60, 1), "extra_end_min": round(r.extra_end / 60, 1),
+                "extra_max_min": round(r.extra_max / 60, 1), "dep": r.dep[0], "arr": r.arr[-1]}
+
+    @app.get("/api/v1/assets/{asset_id}/twin")
+    def twin_plan(asset_id: str, minutes: float | None = None):
+        """Intervene now, or when? Planned work at every slot of the next 24 h vs. the risk of waiting.
+        # implements: SYS-045"""
+        a, links = asset_links(asset_id)
+        key = (asset_id, minutes, a["status"], a.get("rul_days"), net._rt_ver)
+        hit = plan_cache.get(key)
+        if hit and time.time() - hit[0] < 120:
+            return hit[1]
+        with net._lock:
+            p = twin.plan(links, a["kind"], a["status"], a.get("rul_days"), minutes=minutes)
+        p.update(asset_id=asset_id, status=a["status"], rul_days=a.get("rul_days"), linked=bool(links))
+        plan_cache.clear()
+        plan_cache[key] = (time.time(), p)
+        return p
+
+    @app.post("/api/v1/twin/scenarios")
+    async def twin_run(request: Request):
+        """Run one scenario: close the track over an asset from `start` for `minutes`.  # implements: SYS-044"""
+        b = await request.json()
+        a, links = asset_links(str(b.get("asset_id", "")))
+        kind = "failure" if b.get("kind") == "failure" else "planned"
+        try:
+            start = float(b.get("start") or time.time())
+            minutes = float(b.get("minutes") or 0) or None
+        except (TypeError, ValueError):
+            raise HTTPException(400, "start (epoch s) and minutes must be numbers")
+        minutes = minutes or (MTTR_MIN if kind == "failure" else WORK_MIN).get(a["kind"], 60)
+        if not 1 <= minutes <= 24 * 60 or abs(start - time.time()) > 36 * 3600:
+            raise HTTPException(400, "minutes 1..1440, start within 36 h")
+        with net._lock:
+            r = twin.simulate(links, start, minutes, kind)
+        sid = f"sc-{int(time.time() * 1000) % 10**9}"
+        scenarios[sid] = r
+        while len(scenarios) > 12:
+            scenarios.pop(next(iter(scenarios)))
+        ll = asset_ll(a["asset_id"])
+        last = max([x.arr[-1] for x in r.runs] + [r.end])
+        return {"id": sid, "asset_id": a["asset_id"], "asset_ll": ll, **r.summary(),
+                "trains": [run_view(x) for x in r.runs], "play_from": start - 300, "play_to": last + 300}
+
+    @app.get("/api/v1/twin/scenarios/{sid}/positions")
+    def twin_positions(sid: str, t: float, t2: float | None = None, bbox: str | None = None):
+        """Every train at time t under the scenario (affected trains carry their extra delay)."""
+        r = scenarios.get(sid)
+        if r is None:
+            raise HTTPException(404, "scenario expired, run it again")
+        bb = None
+        if bbox:
+            try:
+                bb = tuple(float(x) for x in bbox.split(","))[:4]
+            except ValueError:
+                raise HTTPException(400, "bbox = south,west,north,east")
+        now = twin.positions(r, t, bb)
+        if t2 is not None and 0 < t2 - t <= 3600:
+            later = {x["id"]: x for x in twin.positions(r, t2, None)}
+            for x in now:
+                y = later.get(x["id"])
+                x["p2"] = y["p"] if y else x["p"]
+        return {"t": t, "t2": t2, "closed": r.start <= t < r.end, "start": r.start, "end": r.end,
+                "trains": now}
 
     @app.get("/api/v1/fleet")
     def fleet():

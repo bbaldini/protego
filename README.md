@@ -46,6 +46,16 @@ The console opens at http://127.0.0.1:8820. It shows:
   over it today and the next ones with their live delay, and what a failure
   now would cost: trains and delay-minutes within the time to restore. This
   turns *health* into a maintenance priority.
+- **Digital twin**: *what if we intervene?* For the selected asset the
+  twin takes the real state of the line (timetable plus live delays) and
+  plays it forward with the track over the asset closed, for planned work
+  or for a failure. Trains that would cross the asset wait at the last
+  station, pass one at a time when the track reopens, recover part of the
+  delay on the way, and a late vehicle delays the trip it works next. It
+  compares *work now*, *the best slot in the next 24 h* (cost of the work
+  there plus the risk that the asset fails first, from its condition) and
+  *failure now*, then replays the chosen scenario on the map with a time
+  slider.
 - **Monitored section**: the real line on swisstopo aerial imagery (pan and
   zoom down to single tracks), fed by the interlocking diagnostic gateway.
   It shows occupied sections, set routes, point blades, signals and
@@ -98,6 +108,17 @@ track between the two stops with an accelerate-cruise-brake profile. About
 station. The feed decoder is written by hand (`protego/gtfsrt.py`): the
 reference bindings reject about a quarter of the Swiss alerts as corrupt,
 this one keeps every readable field.
+
+How the twin decides (`protego/twin.py`): the cost of a slot is the
+extra train delay of the work at that slot plus *P(failure before the
+slot) × the delay of a failure*. The probability comes from the asset's
+remaining useful life (a constant hazard of 1/RUL per day), or from its
+status when there is no trend. Work durations (45 min for a point
+machine), time to restore after a failure (90 min), 3 min between trains
+after reopening, 5 % recovery of running time and 5 min turnaround are
+planning assumptions, stated in the code and in the console. GTFS
+carries no vehicle blocks, so "the next trip of the same line from the
+same terminus" stands in for the vehicle rotation.
 
 Without network access the console still works, on a dark background and
 with the regular half-hourly timetable (`PROTEGO_OFFLINE=1` forces it on

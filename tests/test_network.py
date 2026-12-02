@@ -81,14 +81,14 @@ def net(tmp_path):
 @pytest.mark.req("SYS-043")
 def test_position_is_interpolated_between_stops_and_shifted_by_live_delay(net):
     t = BASE + 3600 * 10 + 150                                   # T0 halfway (on time)
-    tr = {x["id"]: x for x in net.trains(t)}
+    tr = {x["id"].split("@")[0]: x for x in net.trains(t)}
     assert set(tr) == {"T0"} and not tr["T0"]["rt"]
     assert 8.02 < tr["T0"]["p"][1] < 8.04 and round(tr["T0"]["p"][2]) == 90   # heading east
     assert tr["T0"]["p2"][1] > tr["T0"]["p"][1]                  # lookahead is further along
 
     net.rt = {"T0": {"canceled": False, "stops": {}, "ids": {A[0]: 240, B[0]: 240}, "delay": None}}
     net._eff.clear()
-    tr = {x["id"]: x for x in net.trains(t)}
+    tr = {x["id"].split("@")[0]: x for x in net.trains(t)}
     assert tr["T0"]["delay"] == 240 and tr["T0"]["rt"]
     assert tr["T0"]["at_stop"] and tr["T0"]["p"][1] == pytest.approx(8.0)   # still waiting at Aheim
 

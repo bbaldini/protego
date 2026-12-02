@@ -177,6 +177,23 @@ requirements:
     evidence: docs/05-vv-plan.md
     baseline: BL1.4
 
+  - id: SYS-044
+    text: "The server shall predict the effect of closing the track over a monitored asset (planned work or failure) on the real service: trains held, their order after reopening, the delay propagated downstream and to the next trip of the same vehicle."
+    parent: STK-01
+    verification: T
+    baseline: BL1.5
+  - id: SYS-045
+    text: "For a monitored asset the server shall recommend when to intervene in the next 24 h, weighing the delay caused by the work against the probability, from the asset condition, that it fails before the slot."
+    parent: STK-01
+    verification: T
+    baseline: BL1.5
+  - id: SYS-046
+    text: "The console shall replay a closure scenario on the map over time, showing held and delayed trains and the state of the closure."
+    parent: STK-01
+    verification: D
+    evidence: docs/05-vv-plan.md
+    baseline: BL1.5
+
   # --- hardware (allocated to the industrial baseline) -------------------------
   - id: SYS-050
     text: "Trackside hardware shall operate over -25 C to +70 C (EN 50125-3 class, cabinet installation)."

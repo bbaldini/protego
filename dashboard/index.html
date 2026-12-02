@@ -109,6 +109,24 @@ button{font:inherit;color:inherit}
 .ntip{position:absolute;z-index:520;pointer-events:none;background:rgba(5,6,7,.94);border:1px solid #3a4048;border-radius:3px;padding:7px 9px;font:12px "IBM Plex Sans",sans-serif;color:#e7edf4;min-width:170px;max-width:290px;display:none}
 .ntip b{font:600 12.5px var(--mono);color:#ffd54a}.ntip .m{color:#9aa4ae;font-size:11px}.ntip .est{color:#9aa4ae;font-size:10.5px;margin-top:4px;border-top:1px solid #2a3038;padding-top:4px}
 .ntip .warn{color:#ffb020;font-weight:600}
+/* digital twin */
+.twinbar{position:absolute;left:10px;right:10px;bottom:10px;z-index:510;display:none;align-items:center;gap:10px;background:rgba(10,13,18,.94);border:1px solid #4c8dff;border-radius:4px;padding:7px 10px;font:12px "IBM Plex Sans",sans-serif;color:#e7edf4}
+.map-wrap.twin .twinbar{display:flex}.map-wrap.twin #ov{opacity:.35}.map-wrap.twin .follow,.map-wrap.twin .netbar,.map-wrap.twin #ov .train,.map-wrap.twin #ov .td{display:none}
+.twinbar input[type=range]{flex:1;min-width:80px;accent-color:#4c8dff}.twinbar .clk{font:600 15px var(--mono);min-width:48px}
+.twinbar .tag{background:#4c8dff;color:#fff;font:600 10.5px var(--mono);padding:2px 6px;border-radius:2px;letter-spacing:.4px}
+.twinbar button{border:1px solid #2d3948;background:#121821;color:#e7edf4;border-radius:3px;padding:3px 9px;font:500 12px "IBM Plex Sans",sans-serif;cursor:pointer}
+.twinbar select{background:#121821;color:#e7edf4;border:1px solid #2d3948;border-radius:3px;font-size:11.5px;padding:2px}
+.twinbar .st{font-size:11.5px;color:#9aa4ae;white-space:nowrap}.twinbar .st b{color:#ff4d4d}.twinbar .st b.ok{color:#3ddc84}
+.tw3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px}
+.tw3 div{background:var(--raised);border-radius:3px;padding:7px 8px;font-size:11px;color:var(--muted);line-height:1.3;border:1px solid transparent}
+.tw3 div.best{border-color:var(--ok)}.tw3 b{display:block;font:600 17px/1.25 var(--mono);color:var(--ink)}.tw3 i{font-style:normal;color:var(--ink2)}
+.twrec{font-size:12.5px;line-height:1.45;padding:8px 10px;border-radius:3px;background:var(--accent-soft);border:1px solid var(--line);margin-bottom:8px}
+.twchart{width:100%;height:64px;display:block;cursor:pointer}
+.twform{display:grid;grid-template-columns:1.3fr .8fr .9fr;gap:6px;margin:8px 0}
+.twform label{font-size:10.5px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.twform select,.twform input{background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:3px;padding:4px 5px;font:12px var(--mono)}
+.twres .row{display:grid;grid-template-columns:1fr auto;gap:6px;padding:4px 0;border-bottom:1px solid var(--line);font-size:12px}
+.twres .row:last-child{border-bottom:0}.twres .c{color:var(--muted);font-size:11px}.twres .x{font-family:var(--mono);color:var(--alert);text-align:right}
 .netbar{display:flex;gap:10px;align-items:center;background:rgba(10,13,18,.85);border:1px solid #2d3948;border-radius:3px;padding:4px 9px;font:11px "IBM Plex Sans",sans-serif;color:#c9d2dc}
 .netbar i{display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px solid #11161c;margin-right:4px;vertical-align:-1px}
 .svc .row{display:grid;grid-template-columns:44px 1fr auto;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:12.5px}
@@ -360,6 +378,7 @@ table.t td{padding:8px 14px;border-bottom:1px solid var(--line)}
         <div class="mapui tr board" id="board"></div>
         <div class="mapui bl zones" id="zones"></div>
         <div class="ntip" id="ntip"></div>
+        <div class="twinbar" id="twinbar"></div>
       </div>
     </section>
 
@@ -711,15 +730,20 @@ function initNet(){
   loadService();setInterval(loadService,30000);
 }
 function netHit(pt){let best=null,bd=11;
-  const u=Math.min(1.4,(performance.now()-NET.at)/1000/NET.look);
-  for(const t of NET.trains){if(t.line==="S9"&&inSeetal(t.p))continue;const q=map.latLngToContainerPoint(netPos(t,u));
+  const tw=TWIN.active,u=tw?twinU():Math.min(1.4,(performance.now()-NET.at)/1000/NET.look);
+  for(const t of tw?TWIN.trains:NET.trains){if(!tw&&t.line==="S9"&&inSeetal(t.p))continue;const q=map.latLngToContainerPoint(netPos(t,u));
     const d=Math.hypot(q.x-pt.x,q.y-pt.y);if(d<bd){bd=d;best={kind:"train",t}}}
   if(!best&&map.getZoom()>=8)for(const a of NET.alerts)for(const s of a.stations){const q=map.latLngToContainerPoint([s.lat,s.lon]);
     const d=Math.hypot(q.x-pt.x,q.y-pt.y);if(d<bd){bd=d;best={kind:"alert",a,s}}}
   return best}
 function showTip(hit,pt){const tip=$("#ntip");if(!hit){tip.style.display="none";return}
   let h="";
-  if(hit.kind==="train"){const t=hit.t,m=Math.round(t.delay/60);
+  if(hit.kind==="train"&&TWIN.active){const t=hit.t,x=Math.round(t.extra/60);
+    h=`<b>${esc(t.label)}</b> <span class="m">twin</span><div>→ ${esc(t.to)}</div>
+      <div class="m">${t.held?"held at":"next"}: ${esc(t.next)}</div>
+      <div style="margin-top:3px;color:${twinCol(t)}">${t.cause?(x>0?`+${x}′ because of the ${TWIN.sc.kind==="failure"?"failure":"work"}`:"back on its timetable")+(t.cause==="rotation"?" (late vehicle)":""):"not affected"}</div>
+      <div class="est">Predicted by the digital twin from the live state.</div>`}
+  else if(hit.kind==="train"){const t=hit.t,m=Math.round(t.delay/60);
     h=`<b>${esc(t.label)}</b> <span class="m">${esc(t.cat)}</span><div>→ ${esc(t.to)}</div>
       <div class="m">${t.at_stop?"at":"next"}: ${esc(t.next)} · ${esc(t.op)}</div>
       <div style="margin-top:3px;color:${delayCol(t)}">${t.rt?(m>0?`+${m}' late`:m<0?`${-m}' early`:"on time"):"no live data · scheduled"}</div>
@@ -731,21 +755,26 @@ function drawNet(){
   const cv=$("#net");if(!cv||!map)return;const W=cv.clientWidth,H=cv.clientHeight,dpr=window.devicePixelRatio||1;
   if(cv.width!==W*dpr||cv.height!==H*dpr){cv.width=W*dpr;cv.height=H*dpr}
   const c=cv.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
-  const z=map.getZoom(),u=Math.min(1.4,(performance.now()-NET.at)/1000/NET.look);
+  const z=map.getZoom(),tw=TWIN.active,u=tw?twinU():Math.min(1.4,(performance.now()-NET.at)/1000/NET.look);
+  if(tw)twinTick();
   // disruptions under the trains
-  for(const a of NET.alerts)for(const s of a.stations){const q=map.latLngToContainerPoint([s.lat,s.lon]);
+  if(!tw)for(const a of NET.alerts)for(const s of a.stations){const q=map.latLngToContainerPoint([s.lat,s.lon]);
     if(q.x<-20||q.y<-20||q.x>W+20||q.y>H+20)continue;const r=z<10?6:8;
     c.beginPath();c.moveTo(q.x,q.y-r*1.1);c.lineTo(q.x+r,q.y+r*.75);c.lineTo(q.x-r,q.y+r*.75);c.closePath();
     c.fillStyle="#ffb020";c.strokeStyle="#11161c";c.lineWidth=1.5;c.fill();c.stroke();
     c.fillStyle="#11161c";c.font=`700 ${r+2}px IBM Plex Sans,sans-serif`;c.textAlign="center";c.fillText("!",q.x,q.y+r*.6)}
   const big=z>=13,boxes=[];
-  for(const t of NET.trains){
-    if(t.line==="S9"&&inSeetal(t.p))continue;               // simulated in detail on the monitored section
+  if(tw)drawClosure(c);
+  const list=tw?[...TWIN.trains].sort((a,b)=>!!a.cause-!!b.cause):NET.trains;
+  for(const t of list){
+    if(!tw&&t.line==="S9"&&inSeetal(t.p))continue;          // simulated in detail on the monitored section
     const ll=netPos(t,u),q=map.latLngToContainerPoint(ll);
     if(q.x<-30||q.y<-30||q.x>W+30||q.y>H+30)continue;
-    const col=delayCol(t),sel=NET.follow===t.id||(NET.hover&&NET.hover.t===t);
+    const col=tw?twinCol(t):delayCol(t),sel=NET.follow===t.id||(NET.hover&&NET.hover.t===t);
+    if(tw&&t.held){const ph=(performance.now()/600)%1;c.beginPath();c.arc(q.x,q.y,8+ph*12,0,7);c.strokeStyle=`rgba(255,77,77,${1-ph})`;c.lineWidth=2;c.stroke()}
     if(!big){const r=z<=9?2.6:z<=11?3.4:4.2;
-      c.beginPath();c.arc(q.x,q.y,r+(sel?2:0),0,7);c.fillStyle=col;c.strokeStyle=sel?"#fff":"#11161c";c.lineWidth=sel?2:1.2;c.fill();c.stroke()}
+      c.beginPath();c.arc(q.x,q.y,r+(sel?2:0)+(tw&&t.cause?1.5:0),0,7);c.fillStyle=col;c.strokeStyle=sel?"#fff":"#11161c";c.lineWidth=sel?2:1.2;c.fill();c.stroke()
+      if(tw&&t.cause&&t.extra>=60&&z>=10){c.font="600 10px IBM Plex Mono,monospace";c.fillStyle=col;c.textAlign="left";c.fillText(`+${Math.round(t.extra/60)}′`,q.x+7,q.y-5)}}
     else{const len=Math.max(18,Math.min(160,150*pxm)),w=z>=16?8:6,a=(ll[2]-90)*Math.PI/180;
       c.save();c.translate(q.x,q.y);c.rotate(a);
       c.fillStyle="#11161c";c.beginPath();c.roundRect(-len-1.5,-w/2-1.5,len+3+4,w+3,w/2+1);c.fill();
@@ -753,7 +782,8 @@ function drawNet(){
       c.fillStyle=col;c.beginPath();c.moveTo(1,-w/2-1);c.lineTo(w*.9+2,0);c.lineTo(1,w/2+1);c.closePath();c.fill();
       if(sel){c.strokeStyle="#ffd54a";c.lineWidth=2;c.beginPath();c.roundRect(-len-4,-w/2-4,len+w+8,w+8,w);c.stroke()}
       c.restore();
-      if(z>=14){c.font="600 10.5px IBM Plex Mono,monospace";const lb=t.label+(t.rt&&t.delay>=60?` +${Math.round(t.delay/60)}'`:"");
+      if(z>=14||(tw&&t.cause&&z>=12)){c.font="600 10.5px IBM Plex Mono,monospace";
+        const lb=tw?t.label+(t.extra>=60?` +${Math.round(t.extra/60)}′`:"")+(t.held?" held":""):t.label+(t.rt&&t.delay>=60?` +${Math.round(t.delay/60)}'`:"");
         const tw=c.measureText(lb).width+8,bx=[q.x+8,q.y-22,tw,15];
         if(!sel&&boxes.some(o=>bx[0]<o[0]+o[2]&&o[0]<bx[0]+bx[2]&&bx[1]<o[1]+o[3]&&o[1]<bx[1]+bx[3]))continue;boxes.push(bx);
         c.fillStyle="rgba(5,6,7,.85)";c.fillRect(q.x+8,q.y-22,tw,15);
@@ -788,6 +818,105 @@ function renderRisk(){const sv=S.service;if(!sv)return;const r=sv.at_risk;
   $("#kRisk").textContent=r.assets.length?r.trains_today:"0";$("#kRisk").style.color=r.assets.length?"var(--alert)":"var(--ok)";
   $("#kRiskS").textContent=r.assets.length?`trains/day over ${r.assets.length} assets in alert`:"no asset in alert";
   $("#kRiskS").title=r.assets.length?`${r.assets.join(", ")} · ~${r.delay_min.toLocaleString()} delay-minutes if they failed now`:""}
+
+/* ================================================================ digital twin: what if we intervene? */
+const TWIN={active:false,sc:null,t:0,playing:false,speed:60,trains:[],ft:0,ft2:0,busy:false,last:0,closed:false,seq:0};
+const fmtHM=t=>new Date(t*1000).toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit",hour12:false});
+const dayWord=t=>{const d=new Date(t*1000),n=new Date();const k=Math.round((new Date(d.toDateString())-new Date(n.toDateString()))/864e5);return k===0?"today":k===1?"tomorrow":d.toLocaleDateString("en-GB",{weekday:"short"})};
+function twinCol(t){if(!t.cause)return "#7f8a96";if(t.held)return "#ff4d4d";const m=t.extra/60;return m<1?"#3ddc84":m<6?"#ffd54a":m<16?"#ff9f43":"#ff4d4d"}
+function twinU(){return TWIN.ft2>TWIN.ft?Math.max(0,Math.min(1.2,(TWIN.t-TWIN.ft)/(TWIN.ft2-TWIN.ft))):0}
+function twinTick(){
+  const now=performance.now(),dt=Math.min(.25,(now-(TWIN.last||now))/1000);TWIN.last=now;
+  const sc=TWIN.sc;if(!sc)return;
+  if(TWIN.playing){TWIN.t=Math.min(sc.play_to,TWIN.t+dt*TWIN.speed);if(TWIN.t>=sc.play_to)TWIN.playing=false;renderTwinbar(false)}
+  const need=TWIN.t<TWIN.ft||TWIN.t>TWIN.ft+(TWIN.ft2-TWIN.ft)*.6;
+  if(need&&!TWIN.busy)twinFetch();
+}
+async function twinFetch(){const sc=TWIN.sc;if(!sc)return;TWIN.busy=true;const my=++TWIN.seq;
+  const t=TWIN.t,t2=t+Math.max(2,TWIN.playing?TWIN.speed*1.0:2);
+  try{const b=map.getBounds().pad(0.3),bb=[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].map(x=>x.toFixed(4)).join(",");
+    const r=await fetch(`/api/v1/twin/scenarios/${sc.id}/positions?t=${t}&t2=${t2}&bbox=${bb}`);
+    if(r.status===404){twinExit();toast("info","Digital twin","Scenario expired, run it again");return}
+    const d=await r.json();if(my!==TWIN.seq)return;
+    TWIN.trains=d.trains.map(x=>({...x,p2:x.p2||x.p}));TWIN.ft=d.t;TWIN.ft2=d.t2||d.t+1;TWIN.closed=d.closed}
+  catch(e){}finally{TWIN.busy=false}}
+function drawClosure(c){const sc=TWIN.sc;if(!sc||!sc.asset_ll)return;const q=map.latLngToContainerPoint(sc.asset_ll);
+  const closed=TWIN.t>=sc.start&&TWIN.t<sc.end;
+  c.beginPath();c.arc(q.x,q.y,11,0,7);c.fillStyle=closed?"#ff4d4d":"rgba(61,220,132,.25)";c.strokeStyle=closed?"#fff":"#3ddc84";c.lineWidth=2;c.fill();c.stroke();
+  if(closed){c.fillStyle="#fff";c.fillRect(q.x-6,q.y-2,12,4)}
+  c.font="600 11px IBM Plex Sans,sans-serif";c.textAlign="left";c.fillStyle=closed?"#ff8080":"#3ddc84";
+  c.fillText(`${sc.asset_id} ${closed?(sc.kind==="failure"?"failed · track closed":"work in progress · track closed"):TWIN.t<sc.start?"closes "+fmtHM(sc.start):"reopened "+fmtHM(sc.end)}`,q.x+15,q.y+4)}
+function renderTwinbar(full=true){const sc=TWIN.sc,el_=$("#twinbar");if(!sc)return;
+  if(full||!el_.firstChild){
+    el_.innerHTML=`<span class="tag">DIGITAL TWIN</span><button id="twplay">${TWIN.playing?"❚❚":"▶"}</button><span class="clk" id="twclk"></span>
+      <input type="range" id="twrange" min="${sc.play_from}" max="${sc.play_to}" step="10" value="${TWIN.t}">
+      <span class="st" id="twst"></span><select id="twspd">${[30,60,120,300].map(v=>`<option value="${v}" ${v===TWIN.speed?"selected":""}>×${v}</option>`).join("")}</select>
+      <button id="twexit">Back to live</button>`;
+    $("#twplay").onclick=()=>{if(TWIN.t>=sc.play_to)TWIN.t=sc.play_from;TWIN.playing=!TWIN.playing;TWIN.last=0;renderTwinbar()};
+    $("#twrange").oninput=e=>{TWIN.t=+e.target.value;TWIN.playing=false;$("#twplay").textContent="▶";twinFetch();renderTwinbar(false)};
+    $("#twspd").onchange=e=>{TWIN.speed=+e.target.value};
+    $("#twexit").onclick=twinExit}
+  $("#twclk").textContent=fmtHM(TWIN.t);if(document.activeElement!==$("#twrange"))$("#twrange").value=TWIN.t;
+  if(!TWIN.playing&&$("#twplay").textContent!=="▶")$("#twplay").textContent="▶";
+  const closed=TWIN.t>=sc.start&&TWIN.t<sc.end,aff=TWIN.trains.filter(t=>t.cause&&t.extra>=60).length;
+  $("#twst").innerHTML=`${closed?`<b>track closed</b> until ${fmtHM(sc.end)}`:TWIN.t<sc.start?`closes at ${fmtHM(sc.start)}`:`<b class="ok">reopened</b> ${fmtHM(sc.end)}`} · ${aff} late trains in view`}
+function twinExit(){TWIN.active=false;TWIN.playing=false;TWIN.sc=null;TWIN.trains=[];$(".map-wrap").classList.remove("twin");NET.hover=null}
+
+async function loadPlan(){const id=S.sel;if(!id)return;const f=twForm(id);
+  try{const r=await fetch(`/api/v1/assets/${encodeURIComponent(id)}/twin${f.minutes?"?minutes="+f.minutes:""}`);
+    const d=r.ok?await r.json():{error:(await r.json()).detail||"unavailable"};if(id!==S.sel)return;
+    d.asset_id=id;S.twinPlan=d;if(!f.minutes&&d.minutes)f.minutes=d.minutes;if(!f.start&&d.best)f.start=d.best.start;renderTwin()}catch(e){}}
+function twForm(id){S.twinForm=S.twinForm&&S.twinForm.id===id?S.twinForm:{id,kind:"planned",minutes:null,start:null,res:null};return S.twinForm}
+function renderTwin(){const box=$("#twin");if(!box)return;box.innerHTML=`<h4>Digital twin · what if we intervene?</h4>`+twinHTML();bindTwin()}
+function twinHTML(){const d=S.twinPlan,f=S.twinForm;
+  if(!d||d.asset_id!==S.sel)return '<div class="muted">Playing the real service forward…</div>';
+  if(d.error)return `<div class="muted">${esc(d.error)}</div>`;
+  if(!d.linked)return '<div class="muted">No real train runs over this asset.</div>';
+  const b=d.best,nw=d.now,fl=d.failure_now,bestNow=b&&Math.abs(b.start-nw.start)<60;
+  let h=`<div class="tw3"><div class="${bestNow?"best":""}">Planned work now<b>${nw.delay_min}′</b><i>${nw.trains_held} trains held, ${nw.trains_knock_on} knock-on</i></div>
+    <div class="${bestNow?"":"best"}">Best slot · ${b?dayWord(b.start)+" "+fmtHM(b.start):"–"}<b>${b?Math.round(b.delay_min)+"′":"–"}</b><i>${b?`${b.trains_held} trains held · ${(b.p_fail_before*100).toFixed(1)}% risk it fails first`:""}</i></div>
+    <div>If it fails now<b style="color:var(--alert)">${fl.delay_min}′</b><i>${fl.trains_held} held, ${fl.trains_knock_on} knock-on · ${d.mttr_min} min to restore</i></div></div>`;
+  const saved=Math.round(nw.delay_min-(b?b.cost_min:0));
+  h+=`<div class="twrec">${bestNow?`<b>Intervene now.</b> Waiting costs more than the work: ${d.status==="FAULT"?"the asset is already failing":"the risk of a failure first outweighs a quieter slot"}.`:
+    `<b>Schedule the ${d.minutes}-min work ${dayWord(b.start)} at ${fmtHM(b.start)}.</b> It saves ~${saved}′ of train delay compared with now; the expected cost of waiting is ${Math.round(b.risk_min)}′ (${(b.p_fail_before*100).toFixed(1)}% chance the asset fails first${d.rul_days!=null?`, RUL ${Math.round(d.rul_days)} d`:""}).`}</div>`;
+  h+=twChart(d)+`<div class="muted" style="font-size:10.5px;display:flex;justify-content:space-between"><span>train delay if the work starts at…</span><span>next 24 h · click to pick</span></div>`;
+  h+=`<div class="twform"><label>Scenario<select id="twkind"><option value="planned" ${f.kind==="planned"?"selected":""}>Planned work</option><option value="failure" ${f.kind==="failure"?"selected":""}>Failure</option></select></label>
+    <label>Minutes<input id="twmin" type="number" min="5" max="600" step="5" value="${f.kind==="failure"?d.mttr_min:(f.minutes||d.minutes)}"></label>
+    <label>Start<input id="twstart" type="time" value="${fmtHM(f.start||nw.start)}"></label></div>
+    <button class="btn primary" id="twrun" style="width:100%;justify-content:center">Play it on the map</button>`;
+  if(f.res)h+=twResHTML(f.res);
+  h+=`<div class="muted" style="font-size:10.5px;margin-top:8px">Starts from the real timetable and live delays. Held trains wait at the last station, pass ${3} min apart, recover 5 % of running time; a late vehicle delays its next trip. Durations, recovery and failure risk are planning assumptions.</div>`;
+  return h}
+function twChart(d){const sl=d.slots;if(!sl||!sl.length)return "";const W=300,H=64,n=sl.length,bw=W/n;
+  const mx=Math.max(30,...sl.map(s=>s.cost_min)),y=v=>H-14-Math.sqrt(v/mx)*(H-18);
+  let g="";sl.forEach((s,i)=>{const x=i*bw,yd=y(s.delay_min),yc=y(s.cost_min),best=d.best&&s.start===d.best.start;
+    g+=`<rect x="${x.toFixed(1)}" y="${yc.toFixed(1)}" width="${Math.max(1,bw-.6).toFixed(1)}" height="${(yd-yc).toFixed(1)}" fill="var(--alert)" opacity=".55"/>`;
+    g+=`<rect x="${x.toFixed(1)}" y="${yd.toFixed(1)}" width="${Math.max(1,bw-.6).toFixed(1)}" height="${(H-14-yd).toFixed(1)}" fill="${best?"var(--ok)":"var(--accent)"}" opacity="${best?1:.75}"/>`;
+    const dt=new Date(s.start*1000);if(dt.getMinutes()<10&&dt.getHours()%6===0)g+=`<text x="${x.toFixed(1)}" y="${H-2}" font-size="9" fill="var(--muted)" font-family="IBM Plex Mono">${fmtHM(s.start)}</text>`});
+  return `<svg class="twchart" id="twchart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g}<line x1="0" x2="${W}" y1="${H-14}" y2="${H-14}" stroke="var(--line2)"/></svg>`}
+function twResHTML(r){const fl=r.trains;
+  let h=`<div class="twres" style="margin-top:10px"><div style="font-size:12px;margin-bottom:4px"><b>${r.kind==="failure"?"Failure":"Work"} ${fmtHM(r.start)}–${fmtHM(r.end)}:</b> ${r.trains_held} trains held (${r.wait_min}′ waiting), ${r.trains_knock_on} delayed by a late vehicle, <b>${r.delay_min}′</b> extra delay at destination.</div>`;
+  h+=fl.slice(0,12).map(t=>`<div class="row"><span>${esc(t.label)} → ${esc(t.to)}<br><span class="c">${t.cause==="held"?`waits ${Math.round(t.held_min)}′ at ${esc(t.held_at)} from ${fmtHM(t.held_from)}`:"late vehicle from the previous trip"}</span></span><span class="x">${t.extra_end_min>0?"+"+Math.round(t.extra_end_min)+"′":"0′"}</span></div>`).join("")||'<div class="muted">No train affected: the track is free in this window.</div>';
+  if(fl.length>12)h+=`<div class="muted" style="font-size:11px">+ ${fl.length-12} more</div>`;
+  return h+"</div>"}
+function bindTwin(){const f=S.twinForm,d=S.twinPlan;if(!f||!d||d.error||!d.linked)return;
+  const k=$("#twkind"),m=$("#twmin"),st=$("#twstart"),ch=$("#twchart");
+  if(k)k.onchange=()=>{f.kind=k.value;renderTwin()};
+  if(m)m.onchange=()=>{if(f.kind==="planned"){f.minutes=+m.value;loadPlan()}};
+  if(st)st.onchange=()=>{const [hh,mm]=st.value.split(":").map(Number),n=new Date(),t=new Date();t.setHours(hh,mm,0,0);if(t<n-60000)t.setDate(t.getDate()+1);f.start=t/1000};
+  if(ch)ch.onclick=e=>{const r=ch.getBoundingClientRect(),i=Math.floor((e.clientX-r.left)/r.width*d.slots.length);const s=d.slots[Math.max(0,Math.min(d.slots.length-1,i))];
+    f.start=s.start;f.kind="planned";renderTwin()};
+  const b=$("#twrun");if(b)b.onclick=async()=>{b.disabled=true;b.innerHTML='<span class="spin"></span> Simulating…';
+    const minutes=+($("#twmin")||{}).value||null,start=f.start&&f.start>Date.now()/1000-120?f.start:Date.now()/1000;
+    try{const r=await fetch("/api/v1/twin/scenarios",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({asset_id:S.sel,kind:f.kind,start,minutes})});const sc=await r.json();
+      if(!r.ok)throw new Error(sc.detail||"failed");
+      f.res=sc;TWIN.sc=sc;TWIN.t=sc.play_from;TWIN.ft=TWIN.ft2=0;TWIN.trains=[];TWIN.active=true;TWIN.playing=true;TWIN.last=0;
+      NET.follow=null;follow=null;renderFollow();$(".map-wrap").classList.add("twin");renderTwinbar();twinFetch();
+      map.flyToBounds(VIEWS.line,{paddingTopLeft:[0,70],paddingBottomRight:[240,50],duration:.8});
+      document.querySelector(".map-wrap").scrollIntoView({behavior:"smooth",block:"nearest"})}
+    catch(e){toast("info","Digital twin",e.message)}
+    renderTwin()}}
 
 /* ================================================================ sidebar & tags */
 function renderSidebar(){
@@ -887,7 +1016,7 @@ async function select(id,open=true){
 async function loadDetail(){
   if(!S.sel)return;
   const r=await fetch("/api/v1/assets/"+encodeURIComponent(S.sel));if(!r.ok)return;
-  S.detail=await r.json();renderInspector();loadSvc();
+  const first=!S.detail||S.detail.asset_id!==S.sel;S.detail=await r.json();twForm(S.sel);renderInspector();loadSvc();if(first||!S.twinPlan||S.twinPlan.asset_id!==S.sel)loadPlan();
 }
 async function loadSvc(){const id=S.sel;if(!id)return;
   try{const d=await (await fetch("/api/v1/assets/"+encodeURIComponent(id)+"/service")).json();if(id!==S.sel)return;
@@ -929,6 +1058,7 @@ function renderInspector(){
   else if(a.status==="ALERT"||a.status==="FAULT")h+=`<button class="btn primary" id="dispatch" style="width:100%;justify-content:center;margin-top:6px">Dispatch maintenance</button>`;
   else if(a.status==="WATCH"&&!(a.reasons||[]).some(r=>/awaiting|commissioning/.test(r)))h+=`<button class="btn" id="dispatch" style="width:100%;justify-content:center;margin-top:6px">Schedule inspection</button>`;
   h+=`</div>`;
+  h+=`<div class="isec" id="twin"><h4>Digital twin · what if we intervene?</h4>${S.twinPlan&&S.twinPlan.asset_id===a.asset_id&&S.twinForm&&S.twinForm.id===a.asset_id?twinHTML():'<div class="muted">Playing the real service forward…</div>'}</div>`;
   h+=`<div class="isec svc" id="svc"><h4>Real service over this asset</h4>${S.svcDetail&&S.svcDetail.asset_id===a.asset_id?svcHTML(S.svcDetail):'<div class="muted">loading live timetable…</div>'}</div>`;
   // live signal
   if(a.kind==="point_machine"){
@@ -951,7 +1081,7 @@ function renderInspector(){
   // work orders
   if(a.workorders&&a.workorders.length){h+=`<div class="isec"><h4>Maintenance history</h4>`+a.workorders.map(w=>
     `<div class="wo"><span class="mono">${esc(w.id)}</span><span>${dshort(w.opened)}</span><span class="pill ${w.state==="closed"?"OK":"WATCH"}">${w.state}</span></div>`).join("")+`</div>`}
-  $("#inspector").innerHTML=h;
+  $("#inspector").innerHTML=h;bindTwin();
   const d=$("#dispatch");if(d)d.onclick=async()=>{d.disabled=true;d.innerHTML='<span class="spin"></span> Dispatching…';
     await fetch("/api/v1/workorders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({asset_id:a.asset_id})});
     setTimeout(loadDetail,400)};

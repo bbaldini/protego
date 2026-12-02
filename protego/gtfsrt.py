@@ -77,7 +77,7 @@ def _text(b: bytes) -> dict[str, str]:
 
 
 def trip_updates(raw: bytes) -> tuple[int, dict[str, dict]]:
-    """-> (feed timestamp, {trip_id: {"canceled": bool, "stops": {seq: delay_s}, "ids": {stop_id: delay_s}}})"""
+    """-> (feed timestamp, {"trip_id@YYYYMMDD": {"canceled": bool, "stops": {seq: delay_s}, "ids": {stop_id: delay_s}}})"""
     ts, out = 0, {}
     for f, v in fields(raw):
         if f == 1:
@@ -88,12 +88,14 @@ def trip_updates(raw: bytes) -> tuple[int, dict[str, dict]]:
             for g, ent in fields(v):
                 if g != 3:
                     continue
-                trip, rel, seqs, ids, delay = None, 0, {}, {}, None
+                trip, date, rel, seqs, ids, delay = None, "", 0, {}, {}, None
                 for h, x in fields(ent):
                     if h == 1:
                         for k, y in fields(x):
                             if k == 1:
                                 trip = y.decode()
+                            elif k == 3:
+                                date = y.decode()
                             elif k == 4:
                                 rel = y
                     elif h == 2:
@@ -118,7 +120,8 @@ def trip_updates(raw: bytes) -> tuple[int, dict[str, dict]]:
                     elif h == 5:
                         delay = _sint(x)
                 if trip:
-                    out[trip] = {"canceled": rel == 3, "stops": seqs, "ids": ids, "delay": delay}
+                    out[f"{trip}@{date}" if date else trip] = {"canceled": rel == 3, "stops": seqs, "ids": ids,
+                                                              "delay": delay, "trip": trip, "date": date}
     return ts, out
 
 
