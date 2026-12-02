@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Protego Maintenance Console</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -12,7 +14,7 @@
   --line:#232d3a; --line2:#2d3948; --ink:#e7edf4; --ink2:#b8c3d0; --muted:#7d8a9b;
   --accent:#4c8dff; --accent2:#2563eb; --accent-soft:rgba(76,141,255,.14);
   --ok:#22c55e; --watch:#eab308; --alert:#f97316; --fault:#ef4444; --sec:#e879f9;
-  --track:#3c4859; --track-occ:#ef4444; --track-route:#22c55e;
+  --track:#8fd8ff; --track-occ:#ef4444; --track-route:#22c55e;
   --t1:#0f8a5f; --t2:#1f5fae; --livery-body:#e4e8ec; --scope-bg:#05080c; --scope-grid:#14202c; --scope-trace:#3ef08f;
   --road:#262f3b; --shadow:0 10px 30px rgba(0,0,0,.45);
   --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Consolas,monospace;
@@ -22,7 +24,7 @@
   --line:#dfe4eb; --line2:#cfd6e0; --ink:#121821; --ink2:#334155; --muted:#64748b;
   --accent:#2563eb; --accent2:#1d4ed8; --accent-soft:rgba(37,99,235,.10);
   --ok:#16a34a; --watch:#ca8a04; --alert:#ea580c; --fault:#dc2626; --sec:#c026d3;
-  --track:#9aa6b6; --track-occ:#dc2626; --track-route:#16a34a;
+  --track:#38bdf8; --track-occ:#dc2626; --track-route:#16a34a;
   --t1:#0f8a5f; --t2:#1f5fae; --livery-body:#f4f6f8; --scope-bg:#0b1118; --scope-grid:#1a2633; --scope-trace:#3ef08f;
   --road:#e3e7ed; --shadow:0 10px 30px rgba(15,23,42,.12);
 }
@@ -97,50 +99,76 @@ button{font:inherit;color:inherit}
 .pill.FAULT{background:rgba(239,68,68,.17);color:var(--fault)}
 .side-foot{padding:10px 14px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)}
 
-/* ---------- mimic ---------- */
-.mimic-wrap{overflow-x:auto}
-#mimic{display:block;width:100%;min-width:760px;height:auto}
-.zone-bg{fill:var(--panel2);stroke:var(--line);stroke-width:1}
-.zone-bg.offline{stroke:var(--fault);stroke-dasharray:5 4}
-.zone-lbl{fill:var(--muted);font:600 11px "IBM Plex Sans",sans-serif;letter-spacing:.5px;text-transform:uppercase}
-.zone-st{font:500 10.5px var(--mono)}
-.track{fill:none;stroke:var(--track);stroke-width:6;stroke-linecap:round;stroke-linejoin:round;transition:stroke .25s}
-.track.route{stroke:var(--track-route)}
-.track.occ{stroke:var(--track-occ)}
-.gap{fill:none;stroke:var(--panel2);stroke-width:9;stroke-linecap:butt}
-.blade{fill:none;stroke:var(--ink);stroke-width:6;stroke-linecap:round;opacity:.9}
-.hub{fill:var(--panel);stroke:var(--ink2);stroke-width:2}
+/* ---------- map ---------- */
+.map-wrap{position:relative;height:470px;border-radius:0 0 4px 4px;overflow:hidden;background:#0b0f14}
+#map{position:absolute;inset:0;background:#0b0f14}
+#map .leaflet-tile-pane{filter:brightness(.78) saturate(.85) contrast(1.06)}
+:root[data-theme="light"] #map .leaflet-tile-pane{filter:none}
+#ov{position:absolute;inset:0;width:100%;height:100%;z-index:450;pointer-events:none}
+.leaflet-container{font:11px "IBM Plex Sans",sans-serif}
+.leaflet-control-attribution{background:rgba(10,13,18,.75)!important;color:#aab4c0!important}
+.leaflet-control-attribution a{color:#cfd8e3!important}
+.leaflet-bar a{background:#121821;color:#e7edf4;border-color:#2d3948}
+.other-track{fill:none;stroke:rgba(255,255,255,.55);stroke-width:1.6;stroke-dasharray:4 3}
+.casing{fill:none;stroke:rgba(5,8,12,.75);stroke-linecap:round;stroke-linejoin:round}
+.track{fill:none;stroke:var(--track);stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px rgba(125,211,252,.55));transition:stroke .25s}
+.track.route{stroke:var(--track-route);filter:drop-shadow(0 0 4px rgba(34,197,94,.7))}
+.track.occ{stroke:var(--track-occ);filter:drop-shadow(0 0 5px rgba(239,68,68,.8))}
+.blade{fill:none;stroke:#fff;stroke-linecap:round}
+.hub{fill:#0b0f14;stroke:#e7edf4;stroke-width:2}
 .hub.moving{stroke:var(--watch);animation:blink .5s steps(2) infinite}
 .hub.failed{stroke:var(--fault);fill:var(--fault)}
 .ring{fill:none;stroke:var(--fault);stroke-width:2;animation:ring 1.4s ease-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes ring{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(3)}}
 @keyframes blink{50%{opacity:.25}}
-.km{fill:var(--muted);font:10px var(--mono)}
-.station{fill:var(--ink2);font:600 11.5px "IBM Plex Sans",sans-serif}
-.tag{cursor:pointer}
-.tag rect{fill:var(--panel);stroke:var(--line2);stroke-width:1}
-.tag text{fill:var(--ink);font:600 10.5px var(--mono)}
+.lc-minor{fill:rgba(10,13,18,.7);stroke:#f1f5f9;stroke-width:1.3}
+.tag{cursor:pointer;pointer-events:auto}
+.tag rect{fill:rgba(10,13,18,.88);stroke:#3a4552;stroke-width:1}
+.tag text{fill:#e7edf4;font:600 10.5px var(--mono)}
+.tag .leader{stroke:rgba(231,237,244,.55);stroke-width:1;stroke-dasharray:2 3}
 .tag:hover rect{stroke:var(--accent)}
-.tag.sel rect{stroke:var(--accent);stroke-width:2;fill:var(--accent-soft)}
-.road{fill:var(--road)}
+.tag.sel rect{stroke:var(--accent);stroke-width:2}
 .arm{stroke:#f1f5f9;stroke-width:3.5;stroke-linecap:round}
-.arm-stripe{stroke:#ef4444;stroke-width:3.5;stroke-dasharray:4 4;stroke-linecap:butt}
+.arm-stripe{stroke:#e11d1d;stroke-width:3.5;stroke-dasharray:4 4;stroke-linecap:butt}
 .lamp{fill:#3a1414}
 .lamp.on{fill:#ff3b3b;animation:blink .7s steps(2) infinite}
+.sig-head{fill:#0b0f14;stroke:#6b7580}
+.sig-red{fill:#ff4040}.sig-green{fill:#30e07a}
+.train{pointer-events:none}
+.td{pointer-events:auto}
+.mapui{position:absolute;z-index:500;pointer-events:none}
+.mapui>*{pointer-events:auto}
+.mapui.tl{left:10px;top:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.mapui.tr{right:10px;top:10px}
+.mapui.bl{left:10px;bottom:22px}
+.views,.follow{display:flex;gap:4px;flex-wrap:wrap}
+.views button,.follow button{border:1px solid #2d3948;background:rgba(10,13,18,.85);color:#e7edf4;border-radius:3px;padding:4px 9px;font:500 11.5px "IBM Plex Sans",sans-serif;cursor:pointer}
+.views button:hover,.follow button:hover,.follow button.on{border-color:var(--accent)}
+.follow button{display:flex;align-items:center;gap:6px}
+.sbb{display:inline-block;background:#eb0000;color:#fff;font:700 10px "IBM Plex Sans",sans-serif;padding:1px 4px;border-radius:2px}
+.late{color:#ff6b6b}
+.board{width:232px;background:rgba(6,18,46,.92);border:1px solid #1d3263;border-radius:3px;color:#fff;font:12px "IBM Plex Sans",sans-serif;overflow:hidden}
+.board .bh{display:flex;justify-content:space-between;align-items:baseline;padding:6px 9px;background:#0a2a6b;font-weight:600}
+.board .bh small{font-weight:400;color:#9fb6e6;font-size:10.5px}
+.board .br{display:grid;grid-template-columns:40px 26px 1fr 18px 28px;gap:5px;align-items:center;padding:4px 9px;border-top:1px solid rgba(255,255,255,.08)}
+.board .tm{font:600 12px var(--mono)}.board .pf{text-align:center;font-weight:600}.board .dl{color:#ffd54a;font:600 11px var(--mono);text-align:right}
+.zones{display:flex;gap:6px;flex-wrap:wrap}
+.zones span{background:rgba(10,13,18,.85);border:1px solid #2d3948;border-radius:3px;padding:3px 8px;font:500 11px "IBM Plex Sans",sans-serif;color:#cfd8e3}
+.zones span.off{border-color:var(--fault);color:#ffb4b4}
+.td rect{fill:rgba(5,6,7,.92);stroke:#3a4048;stroke-width:1}
 .car{fill:none;stroke-linecap:butt;stroke-linejoin:round}
-.car-shadow{stroke:rgba(0,0,0,.45);stroke-width:15}
-.car-edge{stroke:#20262d;stroke-width:13.5}
-.car-body{stroke:var(--livery-body);stroke-width:11.4}
-.car-band{stroke-width:3}
-.car-roof{stroke:#6b7580;stroke-width:5;stroke-dasharray:3 7}
-.nose{fill:var(--livery-body);stroke:#20262d;stroke-width:1}
+.car-shadow{stroke:rgba(0,0,0,.45);transform:translate(1.5px,2.5px)}
+.car-edge{stroke:#20262d}
+.car-body{stroke:#eef1f3}
+.car-pm{stroke:#59626b}
+.car-roof{stroke:#9aa3ab}
+.nose{fill:#d8141b;stroke:#20262d;stroke-width:1}
 .glass{fill:#1b2733}
 .headlamp{fill:#fff6d6}
 .beam{fill:url(#beam);opacity:.85}
 .taillamp{fill:#ff3030}
-.td rect{fill:#050607;stroke:#3a4048;stroke-width:1}
 .td.held rect{stroke:var(--watch);stroke-width:1.6;animation:blink 1s steps(2) infinite}
-.td .num{fill:#ffd54a;font:600 11px var(--mono);letter-spacing:.6px}
+.td .num{fill:#ffd54a;font:600 12px var(--mono);letter-spacing:.4px}
 .td .spd{fill:#9aa4ae;font:500 9.5px var(--mono)}
 .sig-post{stroke:var(--muted);stroke-width:1.5}
 .sig-red{fill:#ff4040}.sig-green{fill:#30e07a}
@@ -263,7 +291,7 @@ table.t td{padding:8px 14px;border-bottom:1px solid var(--line)}
     </svg>
     <div><b>Protego</b> <span class="hide-narrow">Maintenance Console</span></div>
   </div>
-  <div class="linepill"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 7h12M3 4v6M7 4v6M11 4v6"/></svg>Line 7 · West ⇄ East · 16 km · 11 assets</div>
+  <div class="linepill"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 7h12M3 4v6M7 4v6M11 4v6"/></svg>SBB Seetal · Lenzburg ⇄ Luzern · 11.5 km shown · 11 assets</div>
   <div class="spacer"></div>
   <span class="chip" id="liveChip"><span class="dot" id="liveDot"></span><span id="liveTxt">Connecting…</span></span>
   <span class="chip hide-narrow" id="linkChip" title="Datalogger uplinks"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 10a7 7 0 0 1 10 0M4 12a4 4 0 0 1 6 0"/><circle cx="7" cy="13" r=".8" fill="currentColor"/></svg><span id="linkTxt">–</span></span>
@@ -272,7 +300,7 @@ table.t td{padding:8px 14px;border-bottom:1px solid var(--line)}
     <button class="btn" id="scnBtn"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 1v3M7 10v3M1 7h3M10 7h3"/><circle cx="7" cy="7" r="2.5"/></svg>Scenarios</button>
     <div class="menu-pop" id="scnPop">
       <div class="hd">Inject a scenario (demo)</div>
-      <button data-scn="obstruct" data-target="PM-102"><span>🪨</span><span>Obstruct point PM-102<small>A ballast stone jams the goods-loop points</small></span></button>
+      <button data-scn="obstruct" data-target="PM-102"><span>🪨</span><span>Obstruct point PM-102<small>A ballast stone jams the Baldegg crossing-loop points</small></span></button>
       <button data-scn="outage" data-target="node-02"><span>📡</span><span>Cut Site B uplink for 30 s<small>Watch store-and-forward buffer and recover</small></span></button>
       <button data-scn="attack"><span>🛡️</span><span>Cyber attack on the channel<small>Forged, replayed and masqueraded messages</small></span></button>
     </div>
@@ -296,7 +324,7 @@ table.t td{padding:8px 14px;border-bottom:1px solid var(--line)}
   <main class="center">
     <section class="card">
       <div class="card-hd">
-        <h2>Line overview</h2><span class="sub" id="mimicSub">live · train movements accelerated ×6</span>
+        <h2>Seetal line</h2><span class="sub hide-narrow" id="mimicSub">S9 timetable live from SBB · positions simulated ×6</span>
         <div class="legend">
           <span><i style="background:var(--track)"></i>Free</span>
           <span><i style="background:var(--track-route)"></i>Route set</span>
@@ -304,7 +332,14 @@ table.t td{padding:8px 14px;border-bottom:1px solid var(--line)}
           <span><i style="background:var(--watch)"></i>Point moving</span>
         </div>
       </div>
-      <div class="mimic-wrap"><svg id="mimic" viewBox="0 0 1200 300" role="img" aria-label="Live track diagram"></svg></div>
+      <div class="map-wrap">
+        <div id="map"></div>
+        <svg id="ov" role="img" aria-label="Live line on aerial imagery"></svg>
+        <div class="mapui tl"><div class="views" id="views"><button data-v="line">Whole line</button><button data-v="baldegg">Baldegg</button><button data-v="hochdorf">Hochdorf</button><button data-v="lcs">Level crossings</button><button data-v="eschenbach">Eschenbach</button></div>
+          <div class="follow" id="follow"></div></div>
+        <div class="mapui tr board" id="board"></div>
+        <div class="mapui bl zones" id="zones"></div>
+      </div>
     </section>
 
     <section class="kpis">
@@ -338,21 +373,20 @@ table.t td{padding:8px 14px;border-bottom:1px solid var(--line)}
 
 <script>
 "use strict";
+const L_=window.L;
 /* ================================================================ constants */
-const DESC={ "PM-101":"Junction A · branch points","PM-102":"Goods loop A · west","PM-103":"Goods loop A · east",
-  "PM-201":"Station B · west points","PM-202":"Station B · east points","PM-301":"East depot points",
-  "TC-101":"West approach","TC-201":"Station B · platform 1","TC-202":"Station B · platform 2",
-  "LC-301":"SP 12 Via Emilia","LC-302":"Strada dei Prati"};
+const DESC={ "PM-101":"Hochdorf · industrial siding","PM-102":"Baldegg · north points","PM-103":"Baldegg · south points",
+  "PM-201":"Hochdorf · north points","PM-202":"Hochdorf · south points","PM-301":"Eschenbach LU · north points",
+  "TC-101":"Gelfingen – Baldegg","TC-201":"Hochdorf · track 1","TC-202":"Hochdorf · track 2",
+  "LC-301":"Hochdorf Schönau","LC-302":"South of Hochdorf Schönau"};
 const KIND={point_machine:"Point machine",track_circuit:"Track circuit",level_crossing:"Level crossing"};
-const NODE_SITE={"node-01":"Site A · North junction","node-02":"Site B · Station yard","node-03":"Site C · Level crossings"};
+const NODE_SITE={"node-01":"Site A · Baldegg","node-02":"Site B · Hochdorf","node-03":"Site C · Level crossings – Eschenbach"};
 const TCOL={T1:"var(--t1)",T2:"var(--t2)"};
 const ICON={
   point_machine:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 11h14M6 11l8-6"/><circle cx="6" cy="11" r="1.4" fill="currentColor"/></svg>',
   track_circuit:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 5h14M1 11h14M4 3v10M8 3v10M12 3v10"/></svg>',
   level_crossing:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 14V4M3 6l11 3"/><circle cx="3" cy="3" r="1.4" fill="currentColor"/></svg>'};
 const STATUS_COL={OK:"var(--ok)",WATCH:"var(--watch)",ALERT:"var(--alert)",FAULT:"var(--fault)"};
-const SX=11.6, OX=20, SY=46, OY=150;
-const X=x=>OX+x*SX, Y=y=>OY+y*SY;
 
 /* ================================================================ state */
 const S={layout:null,state:null,stateAt:0,fleet:null,links:[],wos:[],sel:null,detail:null,ops:{},
@@ -390,189 +424,220 @@ document.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("#seg button").forEach(x=>x.classList.toggle("on",x===b));S.sideFilter=b.dataset.f;renderSidebar()});
 $("#q").oninput=e=>{S.q=e.target.value.toLowerCase();renderSidebar()};
 
-/* ================================================================ geometry */
-function pieceLen(p){let L=0;for(let i=0;i<p.length-1;i++)L+=Math.hypot(p[i+1][0]-p[i][0],p[i+1][1]-p[i][1]);return L}
-function pathPts(pieces,dir){const pts=[];for(const id of pieces){let p=S.layout.pieces[id].pts.map(q=>[q[0],q[1]]);if(dir<0)p.reverse();
-  if(pts.length)p=p.slice(1);pts.push(...p)}return pts}
+/* ================================================================ map: geometry */
 function cumOf(pts){const c=[0];for(let i=0;i<pts.length-1;i++)c.push(c[i]+Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]));return c}
 function subPath(pts,cum,a,b){a=Math.max(0,a);b=Math.min(cum[cum.length-1],b);const out=[];
   const at=s=>{for(let i=0;i<pts.length-1;i++)if(s<=cum[i+1]||i===pts.length-2){const f=(s-cum[i])/((cum[i+1]-cum[i])||1);
     return [pts[i][0]+f*(pts[i+1][0]-pts[i][0]),pts[i][1]+f*(pts[i+1][1]-pts[i][1])]}return pts[pts.length-1]};
   out.push(at(a));for(let i=1;i<pts.length-1;i++)if(cum[i]>a&&cum[i]<b)out.push(pts[i]);out.push(at(b));return out}
-function polyD(pts){return pts.map((p,i)=>(i?"L":"M")+X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1)).join(" ")}
-function stubFrom(pieceId,px,py,len){let p=S.layout.pieces[pieceId].pts;
-  if(Math.hypot(p[0][0]-px,p[0][1]-py)>1e-6)p=[...p].reverse();const c=cumOf(p);return subPath(p,c,0,len)}
+function llDist(a,b){const la=(a[0]+b[0])/2*Math.PI/180;return Math.hypot((a[1]-b[1])*111320*Math.cos(la),(a[0]-b[0])*110540)}
+function cumLL(p){const c=[0];for(let i=1;i<p.length;i++)c.push(c[i-1]+llDist(p[i-1],p[i]));return c}
+function atLL(p,c,d){d=Math.max(0,Math.min(c[c.length-1],d));for(let i=0;i<p.length-1;i++)if(d<=c[i+1]||i===p.length-2){
+  const f=(d-c[i])/((c[i+1]-c[i])||1);return [p[i][0]+f*(p[i+1][0]-p[i][0]),p[i][1]+f*(p[i+1][1]-p[i][1])]}return p[p.length-1]}
+const PG={};
+function initGeo(){for(const [id,p] of Object.entries(S.layout.pieces)){const geo=S.layout.geo.pieces[id];
+  PG[id]={sch:p.pts,schL:cumOf(p.pts).at(-1),geo,gc:cumLL(geo)}}}
+function pieceLL(id,f){const g=PG[id];return atLL(g.geo,g.gc,f*g.gc.at(-1))}
+function trainLL(t,s){let a=0;const n=t.pieces.length;
+  for(let i=0;i<n;i++){const id=t.pieces[i],L=PG[id].schL;
+    if(s<=a+L||i===n-1){let f=Math.max(0,Math.min(1,(s-a)/L));if(t.dir<0)f=1-f;return pieceLL(id,f)}a+=L}}
+function schemLL(x,y){let best=null;
+  for(const [id,g] of Object.entries(PG)){const p=g.sch,c=cumOf(p);
+    for(let i=0;i<p.length-1;i++){const [x0,y0]=p[i],[x1,y1]=p[i+1],dx=x1-x0,dy=y1-y0,L2=dx*dx+dy*dy||1;
+      const u=Math.max(0,Math.min(1,((x-x0)*dx+(y-y0)*dy)/L2)),d=Math.hypot(x0+u*dx-x,y0+u*dy-y);
+      if(!best||d<best.d)best={d,id,f:(c[i]+u*Math.sqrt(L2))/c.at(-1)}}}
+  return pieceLL(best.id,best.f)}
+function stubLL(id,ll,m){const g=PG[id];let p=g.geo;if(llDist(p[0],ll)>llDist(p.at(-1),ll))p=[...p].reverse();
+  const c=cumLL(p),out=[p[0]];for(let i=1;i<p.length&&c[i]<m;i++)out.push(p[i]);out.push(atLL(p,c,m));return out}
 
-/* ================================================================ mimic: static */
-const M={tracks:{},points:{},lcs:{},tags:{},trains:{},sig:null,zones:{},trainLayer:null};
+/* ================================================================ map: setup */
+const M={tracks:{},casing:{},points:{},lcs:{},tags:{},trains:{},zones:{},sig:null,trainLayer:null,other:null,cross:null};
+let map=null,ov=null,follow=null,pxm=1;
+const P=ll=>{const q=map.latLngToContainerPoint(ll);return [q.x,q.y]};
+const pd=pts=>pts.map((q,i)=>(i?"L":"M")+q[0].toFixed(1)+" "+q[1].toFixed(1)).join(" ");
+const VIEWS={line:null,baldegg:[[47.1905,8.2775],[47.1825,8.2835]],hochdorf:[[47.1715,8.2850],[47.1640,8.2915]],
+  lcs:[[47.1660,8.2950],[47.1580,8.3110]],eschenbach:[[47.1365,8.3195],[47.1295,8.3255]]};
 function buildMimic(){
-  const L=S.layout, svg=$("#mimic");svg.innerHTML="";
-  svg.insertAdjacentHTML("afterbegin",'<defs><linearGradient id="beam" x1="0" x2="1"><stop offset="0" stop-color="#fff3c4" stop-opacity=".55"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></linearGradient></defs>');
-  const zl=el("g",{},svg);
-  for(const z of L.zones){
-    const g=el("g",{},zl);
-    const r=el("rect",{x:X(z.x0),y:28,width:(z.x1-z.x0)*SX,height:240,rx:3,class:"zone-bg"},g);
-    el("text",{x:X(z.x0)+12,y:47,class:"zone-lbl"},g).textContent=z.label;
-    const st=el("text",{x:X(z.x0)+12,y:62,class:"zone-st"},g);
-    M.zones[z.node]={rect:r,st};
-  }
-  const kl=el("g",{},svg);
-  for(let u=0;u<=100;u+=12.5){el("line",{x1:X(u),x2:X(u),y1:276,y2:282,stroke:css("--line2")},kl);
-    el("text",{x:X(u),y:294,"text-anchor":"middle",class:"km"},kl).textContent="km "+(u*L.km_per_unit).toFixed(1)}
-  // roads under the track
-  for(const [id,lc] of Object.entries(L.level_crossings)){el("rect",{x:X(lc.x)-11,y:60,width:22,height:200,class:"road"},svg)}
-  const tl=el("g",{},svg);
-  for(const [id,p] of Object.entries(L.pieces))M.tracks[id]=el("path",{d:polyD(p.pts),class:"track"},tl);
-  // buffer stops
-  for(const st of L.stations){if(st.label==="Station B")continue;const left=st.x<50;
-    el("path",{d:`M${X(st.x)+(left?-2:2)} ${Y(st.y)-9}v18`,stroke:css("--ink2"),"stroke-width":3},svg)}
-  // station labels
-  for(const st of L.stations){const left=st.x<50,mid=st.label==="Station B";if(mid)continue;
-    el("text",{x:mid?X(st.x):X(st.x)+(left?-8:8),y:mid?Y(1.3)+26:Y(st.y)+4,"text-anchor":mid?"middle":left?"end":"start",class:"station"},svg).textContent=st.label}
-  el("rect",{x:X(47.5),y:Y(0)-17,width:9*SX,height:6,rx:2,fill:css("--line2")},svg);
-  el("rect",{x:X(49.5),y:Y(1.3)+9,width:5*SX,height:6,rx:2,fill:css("--line2")},svg);
-  // points
-  const pl=el("g",{},svg);
-  for(const [id,p] of Object.entries(L.points)){
-    const g=el("g",{},pl);
-    const gapN=el("path",{class:"gap"},g), gapR=el("path",{class:"gap"},g), blade=el("path",{class:"blade"},g);
-    const ring=el("circle",{cx:X(p.x),cy:Y(p.y),r:6,class:"ring",style:"display:none"},g);
-    const hub=el("circle",{cx:X(p.x),cy:Y(p.y),r:5,class:"hub"},g);
-    el("title",{},hub).textContent=id;
-    M.points[id]={g,gapN,gapR,blade,hub,ring,
-      stubN:stubFrom(p.normal,p.x,p.y,1.4),stubR:stubFrom(p.reverse,p.x,p.y,1.4),
-      gN:stubFrom(p.normal,p.x,p.y,0.55),gR:stubFrom(p.reverse,p.x,p.y,0.55)};
-  }
-  // level crossings
-  for(const [id,lc] of Object.entries(L.level_crossings)){
-    const g=el("g",{},svg), cx=X(lc.x);
-    const posts=[[cx-15,Y(0)-22,1],[cx+15,Y(0)+22,-1]], arms=[];
-    for(const [px,py,s] of posts){
-      el("circle",{cx:px,cy:py,r:3,fill:css("--ink2")},g);
-      const arm=el("g",{transform:`translate(${px},${py})`},g);el("line",{x1:0,y1:0,x2:0,y2:-34*s,class:"arm"},arm);el("line",{x1:0,y1:0,x2:0,y2:-34*s,class:"arm-stripe"},arm);
-      arms.push({arm,px,py,s});
-      const lamp=el("circle",{cx:px+(s>0?-8:8),cy:py,r:3.2,class:"lamp"},g);arms[arms.length-1].lamp=lamp;
-    }
-    M.lcs[id]={arms};
-  }
-  // signals & trains layers
-  M.sig=el("g",{},svg);
-  M.trainLayer=el("g",{},svg);
-  // asset tags
-  const tg=el("g",{},svg);
-  const tagPos={};
-  const P=L.points;
-  Object.assign(tagPos,{
-    "PM-101":[X(P["PM-101"].x)+6,Y(0)-44],"PM-102":[X(P["PM-102"].x),Y(0)+44],"PM-103":[X(P["PM-103"].x),Y(0)+44],
-    "PM-201":[X(P["PM-201"].x)-28,Y(0)-44],"PM-202":[X(P["PM-202"].x)+28,Y(0)-44],"PM-301":[X(P["PM-301"].x)-14,Y(0)+44],
-    "TC-101":[X(8),Y(0)-44],"TC-201":[X(52),Y(0)-44],"TC-202":[X(52),Y(1.3)+34],
-    "LC-301":[X(L.level_crossings["LC-301"].x),Y(0)-70],"LC-302":[X(L.level_crossings["LC-302"].x),Y(0)+70]});
-  for(const [id,[x,y]] of Object.entries(tagPos)){
-    const g=el("g",{class:"tag",transform:`translate(${x},${y})`},tg);
-    el("line",{x1:0,y1:y<OY?12:-12,x2:0,y2:y<OY?(OY-y-8):-(y-OY-8),stroke:css("--line2"),"stroke-dasharray":"2 3"},g);
-    el("rect",{x:-34,y:-11,width:68,height:22,rx:2},g);
-    const d=el("circle",{cx:-22,cy:0,r:4.5,fill:css("--muted")},g);
-    el("text",{x:-13,y:3.8},g).textContent=id;
-    g.onclick=()=>select(id);M.tags[id]={g,d};
-  }
+  const L=S.layout,G=L.geo;initGeo();
+  map=L_.map("map",{zoomSnap:1,zoomAnimation:false,attributionControl:true,zoomControl:false,minZoom:12,maxZoom:19,
+    maxBounds:[[G.bounds[0][0]-0.03,G.bounds[0][1]-0.05],[G.bounds[1][0]+0.03,G.bounds[1][1]+0.05]]});
+  L_.tileLayer("https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg",
+    {maxZoom:19,maxNativeZoom:19,attribution:'Imagery © <a href="https://www.swisstopo.admin.ch">swisstopo</a> · tracks © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · timetable SBB via <a href="https://transport.opendata.ch">transport.opendata.ch</a>'}).addTo(map);
+  map.attributionControl.setPrefix(false);L_.control.zoom({position:"bottomright"}).addTo(map);
+  VIEWS.line=G.bounds;
+  map.setView([47.1728,8.2935],14);
+  ov=$("#ov");
+  const defs='<defs><linearGradient id="beam" x1="0" x2="1"><stop offset="0" stop-color="#fff3c4" stop-opacity=".6"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></linearGradient></defs>';
+  ov.innerHTML=defs;
+  M.other=el("g",{},ov);M.cross=el("g",{},ov);
+  const tl=el("g",{},ov);
+  for(const id of Object.keys(L.pieces)){M.casing[id]=el("path",{class:"casing"},tl);M.tracks[id]=el("path",{class:"track"},tl)}
+  const pl=el("g",{},ov);
+  for(const id of Object.keys(L.points)){const g=el("g",{},pl);
+    const blade=el("path",{class:"blade"},g),ring=el("circle",{class:"ring",r:7,style:"display:none"},g),hub=el("circle",{class:"hub",r:4.5},g);
+    el("title",{},hub).textContent=id;M.points[id]={g,blade,ring,hub,ll:G.points[id]}}
+  const lcl=el("g",{},ov);
+  for(const id of Object.keys(L.level_crossings)){const c=G.level_crossings.find(x=>x.asset===id);if(!c)continue;
+    const g=el("g",{},lcl),arms=[];for(let k=0;k<2;k++){const a=el("g",{},g);
+      arms.push({base:el("line",{class:"arm"},a),stripe:el("line",{class:"arm-stripe"},a),lamp:el("circle",{class:"lamp",r:2.6},a)})}
+    M.lcs[id]={g,arms,ll:[c.lat,c.lon],piece:L.level_crossings[id].piece}}
+  M.sig=el("g",{},ov);M.trainLayer=el("g",{},ov);
+  const tg=el("g",{},ov);
+  for(const id of Object.keys(DESC)){const g=el("g",{class:"tag"},tg);
+    const line=el("line",{class:"leader"},g),r=el("rect",{x:-34,y:-11,width:68,height:22,rx:2},g);
+    const d=el("circle",{cx:-22,cy:0,r:4.5,fill:css("--muted")},g);el("text",{x:-13,y:3.8},g).textContent=id;
+    g.onclick=()=>select(id);M.tags[id]={g,d,line,ll:assetLL(id)}}
+  M.tdLayer=el("g",{},ov);
+  map.on("move zoom resize viewreset",drawStatic);
+  map.on("dragstart",()=>{follow=null;renderFollow()});
+  for(const b of document.querySelectorAll("#views button"))b.onclick=()=>{follow=null;renderFollow();map.flyToBounds(VIEWS[b.dataset.v],{paddingTopLeft:[0,70],paddingBottomRight:[240,30],duration:.8})};
+  drawStatic();
+}
+function assetLL(id){const L=S.layout,G=L.geo;
+  if(G.points[id])return G.points[id];
+  if(L.track_circuits[id])return pieceLL(L.track_circuits[id],.5);
+  const c=G.level_crossings.find(x=>x.asset===id);return c?[c.lat,c.lon]:null}
+const TAGOFF={"PM-101":[-88,-14],"PM-102":[-88,-16],"PM-103":[-88,14],"TC-101":[-88,0],"PM-201":[-88,14],"PM-202":[-88,40],
+  "TC-201":[88,-30],"TC-202":[88,0],"LC-301":[40,-44],"LC-302":[88,-20],"PM-301":[-88,0]};
+function bearingPx(id,ll){const s=stubLL(id,ll,15),a=P(s[0]),b=P(s.at(-1));return Math.atan2(b[1]-a[1],b[0]-a[0])}
+function drawStatic(){
+  if(!map)return;const L=S.layout,G=L.geo;
+  const z=map.getZoom(),lat=map.getCenter().lat;pxm=Math.pow(2,z+8)/(40075016.686*Math.cos(lat*Math.PI/180));
+  const tw=Math.max(3,Math.min(9,2.2*pxm*1.435));
+  M.other.innerHTML="";for(const p of G.other_tracks)el("path",{d:pd(p.map(P)),class:"other-track"},M.other);
+  M.cross.innerHTML="";for(const c of G.level_crossings){if(c.asset)continue;const [x,y]=P([c.lat,c.lon]);
+    const g=el("g",{transform:`translate(${x.toFixed(1)},${y.toFixed(1)})`},M.cross);el("circle",{r:3.2,class:"lc-minor"},g);
+    el("title",{},g).textContent="Level crossing (not monitored in this demo)"}
+  for(const id of Object.keys(L.pieces)){const d=pd(PG[id].geo.map(P));
+    M.tracks[id].setAttribute("d",d);M.casing[id].setAttribute("d",d);
+    M.tracks[id].style.strokeWidth=tw;M.casing[id].style.strokeWidth=tw+4}
+  for(const [id,m] of Object.entries(M.points)){const [x,y]=P(m.ll);
+    for(const c of [m.hub,m.ring]){c.setAttribute("cx",x);c.setAttribute("cy",y)}}
+  for(const [id,m] of Object.entries(M.tags)){if(!m.ll)continue;const [x,y]=P(m.ll),[dx,dy]=TAGOFF[id]||[0,-40];
+    m.g.setAttribute("transform",`translate(${(x+dx).toFixed(1)},${(y+dy).toFixed(1)})`);
+    m.line.setAttribute("x1",dx>0?-34:dx<0?34:0);m.line.setAttribute("y1",dx?0:11);m.line.setAttribute("x2",-dx);m.line.setAttribute("y2",-dy);
+    m.g.style.display=z>=13?"":"none"}
+  for(const [id,m] of Object.entries(M.lcs)){m.ang=bearingPx(m.piece,m.ll);m.xy=P(m.ll)}
+  applyState();
 }
 
-/* ================================================================ mimic: dynamic */
+/* ================================================================ map: dynamic */
 function applyState(){
-  const st=S.state;if(!st||!S.layout)return;
+  const st=S.state;if(!st||!S.layout||!map)return;
   const occ=new Set(st.occupied),route=new Set(st.routes);
   for(const [id,p] of Object.entries(M.tracks))p.setAttribute("class","track"+(occ.has(id)?" occ":route.has(id)?" route":""));
   for(const [id,ps] of Object.entries(st.points)){
-    const m=M.points[id];if(!m)continue;const pos=ps.moving?null:ps.pos;
-    m.blade.setAttribute("d",pos?polyD(pos==="N"?m.stubN:m.stubR):"");
-    m.gapN.setAttribute("d",pos==="R"?polyD(m.gN):"");m.gapR.setAttribute("d",pos==="N"?polyD(m.gR):"");
+    const m=M.points[id];if(!m)continue;const pos=ps.moving?null:ps.pos,pt=S.layout.points[id];
+    m.blade.setAttribute("d",pos?pd(stubLL(pos==="N"?pt.normal:pt.reverse,m.ll,28).map(P)):"");
+    m.blade.style.strokeWidth=Math.max(3,Math.min(8,1.6*pxm*1.435));
     m.hub.setAttribute("class","hub"+(ps.failed?" failed":ps.moving?" moving":""));
     m.ring.style.display=ps.failed?"":"none";
   }
   const now=performance.now()/1000;
-  for(const [id,l] of Object.entries(st.lcs)){
-    S.lcBase[id]={state:l.state,base:now-l.elapsed,dur:l.dur||1};
-  }
-  // signals
+  for(const [id,l] of Object.entries(st.lcs))S.lcBase[id]={state:l.state,base:now-l.elapsed,dur:l.dur||1};
   M.sig.innerHTML="";
-  for(const s of st.signals){const x=X(s.x),y=Y(s.y)-(s.dir>0?16:-16);
-    const g=el("g",{},M.sig);el("line",{x1:x,y1:Y(s.y)-(s.dir>0?7:-7),x2:x,y2:y,class:"sig-post"},g);
-    el("circle",{cx:x,cy:y,r:4.6,class:s.aspect==="green"?"sig-green":"sig-red"},g)}
-  // KPI trains
+  for(const s of st.signals){const ll=schemLL(s.x,s.y),[x,y]=P(ll);
+    const g=el("g",{transform:`translate(${x.toFixed(1)},${y.toFixed(1)})`},M.sig);
+    el("rect",{x:-4.5,y:-4.5,width:9,height:9,rx:4.5,class:"sig-head"},g);
+    el("circle",{r:3,class:s.aspect==="green"?"sig-green":"sig-red"},g)}
   const held=st.trains.filter(t=>t.held&&t.v<0.02&&!t.dwell);
   $("#kTrains").textContent=st.trains.length;
   $("#kTrainsS").innerHTML=held.length?`<span style="color:var(--watch)">${held.length} held at signal</span>`:
-    st.trains.map(t=>`${esc(t.service)} → ${esc(t.dest)}`).join(" · ");
+    st.trains.map(t=>`${esc(t.service)} → ${esc(t.timetable?.to||t.dest)}`).join(" · ");
+  renderFollow();
 }
-const CARS=4, CAR_GAP=0.1, NOSE=1.2;
+/* GTW 2/8 double unit: car · power module · car + car · power module · car (metres) */
+const CONSIST=[["car",20.5],["pm",5],["car",20.5],["gap",1.2],["car",20.5],["pm",5],["car",20.5]];
 function trainGeom(t){
-  const key=t.pieces.join(",")+t.dir;
   if(!M.trains[t.id]){
-    const g=el("g",{class:"train"},M.trainLayer), col=TCOL[t.id]||"var(--t1)";
-    const beam=el("path",{class:"beam"},g);
-    const layers={shadow:[],edge:[],body:[],band:[],roof:[]};
-    for(const k of Object.keys(layers))for(let i=0;i<CARS;i++){
-      const pth=el("path",{class:"car car-"+k,...(k==="shadow"?{transform:"translate(1.2 2)"}:{}),...(k==="band"?{stroke:col}:{})},g);layers[k].push(pth)}
-    const mk=()=>{const n=el("g",{},g);el("path",{class:"nose",d:"M0 -6.2 L7 -5.4 Q14 -3.6 14.6 0 Q14 3.6 7 5.4 L0 6.2 Z"},n);
+    const g=el("g",{class:"train"},M.trainLayer);const beam=el("path",{class:"beam"},g);
+    const shadow=el("g",{},g),parts=[];
+    for(const [k] of CONSIST){if(k==="gap"){parts.push(null);continue}
+      parts.push({sh:el("path",{class:"car car-shadow"},shadow),edge:el("path",{class:"car car-edge"},g),
+        body:el("path",{class:"car "+(k==="pm"?"car-pm":"car-body")},g),roof:el("path",{class:"car car-roof"},g),k})}
+    const mk=()=>{const n=el("g",{},g);el("path",{class:"nose",d:"M0 -6.2 L7 -5.6 Q14 -3.8 14.6 0 Q14 3.8 7 5.6 L0 6.2 Z"},n);
       el("path",{class:"glass",d:"M8.6 -4.6 Q12.4 -2.6 12.6 0 Q12.4 2.6 8.6 4.6 L7.4 4 Q10 2 10 0 Q10 -2 7.4 -4 Z"},n);
-      el("rect",{x:-0.2,y:-1.5,width:2.6,height:3,fill:col},n);
-      const l1=el("circle",{cx:12.4,cy:-3.3,r:1.25},n),l2=el("circle",{cx:12.4,cy:3.3,r:1.25},n);return {n,lamps:[l1,l2]}};
+      return {n,lamps:[el("circle",{cx:12.4,cy:-3.3,r:1.25},n),el("circle",{cx:12.4,cy:3.3,r:1.25},n)]}};
     const front=mk(),rear=mk();
-    const td=el("g",{class:"td"},M.trainLayer);const r=el("rect",{height:16,width:58},td);
-    const num=el("text",{class:"num",x:5,y:12},td),spd=el("text",{class:"spd",x:40,y:12},td);
-    el("title",{},g).textContent=t.service;
-    M.trains[t.id]={g,beam,layers,front,rear,td,r,num,spd};
+    const td=el("g",{class:"td"},M.tdLayer);const r=el("rect",{height:30,width:96,rx:2},td);
+    const num=el("text",{class:"num",x:7,y:13},td),spd=el("text",{class:"spd",x:7,y:25},td);
+    td.style.cursor="pointer";td.onclick=()=>{follow=t.id;renderFollow()};
+    M.trains[t.id]={g,beam,parts,front,rear,td,r,num,spd};
   }
-  const m=M.trains[t.id];
-  if(m.key!==key){m.pts=pathPts(t.pieces,t.dir);m.cum=cumOf(m.pts);m.key=key}
-  return m;
-}
-function headingAt(pts,cum,s){const a=subPath(pts,cum,s-0.05,s);const p=a[0],q=a[a.length-1];
-  return Math.atan2(Y(q[1])-Y(p[1]),X(q[0])-X(p[0]))*180/Math.PI}
-function drawTrain(t,s){
-  const m=trainGeom(t),L=t.len,carL=(L-2*NOSE-(CARS-1)*CAR_GAP)/CARS;
-  let e=s-NOSE;
-  for(let i=0;i<CARS;i++){const seg=subPath(m.pts,m.cum,e-carL,e),d=polyD(seg);
-    for(const k in m.layers)m.layers[k][i].setAttribute("d",d);
-    m.layers.roof[i].setAttribute("stroke-dasharray",i===1?"6 3 2.2 5.5":"2.2 5.5");
-    e-=carL+CAR_GAP}
-  const tailS=s-L;
-  const place=(o,ss,ang,lit)=>{const p=subPath(m.pts,m.cum,ss,ss)[0];
-    o.n.setAttribute("transform",`translate(${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}) rotate(${ang.toFixed(1)})`);
-    o.lamps.forEach(c=>c.setAttribute("class",lit))};
-  const hA=headingAt(m.pts,m.cum,s),tA=headingAt(m.pts,m.cum,tailS+0.06)+180;
-  place(m.front,s-NOSE,hA,"headlamp");place(m.rear,tailS+NOSE,tA,"taillamp");
-  const hp=subPath(m.pts,m.cum,s,s)[0];
-  m.beam.setAttribute("d",`M0 -4 L46 -15 L46 15 L0 4 Z`);
-  m.beam.setAttribute("transform",`translate(${(X(hp[0])+Math.cos(hA*Math.PI/180)*4).toFixed(1)},${(Y(hp[1])+Math.sin(hA*Math.PI/180)*4).toFixed(1)}) rotate(${hA.toFixed(1)})`);
-  return {head:hp,mid:subPath(m.pts,m.cum,s-L/2,s-L/2)[0]};
+  return M.trains[t.id];
 }
 function frame(){
   const st=S.state;
-  if(st){
+  if(st&&map){
     const dt=Math.min(1.0,(performance.now()-S.stateAt)/1000);
+    const W=Math.max(7,Math.min(48,2.9*pxm)),k=W/11.4,mPerU=S.layout.km_per_unit*1000;
     for(const t of st.trains){
       let s=t.s;if(t.v>0)s=Math.min(t.s+t.v*dt,Math.max(t.eoa,t.s));
-      const m=trainGeom(t),{mid}=drawTrain(t,s);
-      const kmh=Math.round(t.v*S.layout.km_per_unit*1000/6*3.6),held=t.held&&t.v<0.02&&!t.dwell;
-      const num=t.service.replace(/^\D+\s*/,"").padStart(4,"0");
-      const spd=t.dwell>0?"DWELL":held?"HELD":`${t.dir>0?"▶":"◀"}${String(kmh).padStart(3," ")} km/h`;
+      const m=trainGeom(t);
+      const tot=CONSIST.reduce((a,c)=>a+c[1],0),scale=t.len*mPerU/tot,nose=14.6*k/pxm/mPerU;
+      // sample the body every ~4 m in pixel space
+      const n=Math.max(8,Math.ceil(t.len*mPerU/4)),pts=[],cum=[];
+      for(let i=0;i<=n;i++){const ss=s-t.len+i*t.len/n;pts.push(P(trainLL(t,ss)));cum.push(ss)}
+      let e=s-nose;let pi=0;
+      for(const [kind,len] of CONSIST){const L=len*scale/mPerU;
+        if(kind!=="gap"){const p=m.parts[pi],seg=subPath(pts,cum.map(c=>c),e-L,e),d=pd(seg);
+          p.sh.setAttribute("d",d);p.edge.setAttribute("d",d);p.body.setAttribute("d",d);p.roof.setAttribute("d",d);
+          p.sh.style.strokeWidth=W+3;p.edge.style.strokeWidth=W+1.6;p.body.style.strokeWidth=W;
+          p.roof.style.strokeWidth=W*.42;p.roof.style.strokeDasharray=`${(W*.3).toFixed(1)} ${(W*.75).toFixed(1)}`}
+        pi++;e-=L}
+      const ang=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
+      const hd=subPath(pts,cum,s-nose-0.02,s-nose),tl=subPath(pts,cum,s-t.len+nose,s-t.len+nose+0.02);
+      const hA=ang(hd[0],hd.at(-1)),tA=ang(tl.at(-1),tl[0]);
+      const H=hd.at(-1),T=tl[0];
+      m.front.n.setAttribute("transform",`translate(${H[0].toFixed(1)},${H[1].toFixed(1)}) rotate(${hA.toFixed(1)}) scale(${k.toFixed(3)})`);
+      m.rear.n.setAttribute("transform",`translate(${T[0].toFixed(1)},${T[1].toFixed(1)}) rotate(${tA.toFixed(1)}) scale(${k.toFixed(3)})`);
+      m.front.lamps.forEach(c=>c.setAttribute("class","headlamp"));m.rear.lamps.forEach(c=>c.setAttribute("class","taillamp"));
+      m.beam.setAttribute("d","M0 -4 L52 -17 L52 17 L0 4 Z");
+      m.beam.setAttribute("transform",`translate(${(H[0]+Math.cos(hA*Math.PI/180)*14*k).toFixed(1)},${(H[1]+Math.sin(hA*Math.PI/180)*14*k).toFixed(1)}) rotate(${hA.toFixed(1)}) scale(${Math.max(.6,k).toFixed(2)})`);
+      // train describer
+      const kmh=Math.round(t.v*mPerU/(st.speed_factor||6)*3.6),held=t.held&&t.v<0.02&&!t.dwell,tt=t.timetable||{};
+      const num=t.service,dl=tt.delay?` +${tt.delay}'`:"";
+      const spd=(t.dwell>0?"at platform":held?"held at signal":`${kmh} km/h`)+` → ${tt.to||t.dest}${dl}`;
       if(m.num.textContent!==num)m.num.textContent=num;if(m.spd.textContent!==spd)m.spd.textContent=spd;
       m.td.setAttribute("class","td"+(held?" held":""));
-      const w=44+spd.length*5.8;m.r.setAttribute("width",w);
-      const above=mid[1]<=0;
-      m.td.setAttribute("transform",`translate(${(X(mid[0])-w/2).toFixed(1)},${(Y(mid[1])+(above?-29:13)).toFixed(1)})`);
+      const w=Math.max(num.length*7.4,spd.length*5.9)+14;m.r.setAttribute("width",w);
+      const mid=pts[Math.floor(pts.length/2)],a=ang(pts[0],pts.at(-1))*Math.PI/180;
+      const side=Math.sin(a)>=0?1:-1,ox=-Math.sin(a)*side*(W+26),oy=Math.cos(a)*side*(W+26);
+      m.td.setAttribute("transform",`translate(${(mid[0]+ox+(ox<0?-w:0)).toFixed(1)},${(mid[1]+oy-15).toFixed(1)})`);
+      if(follow===t.id){const c=map.getSize(),hp=P(trainLL(t,s));
+        if(Math.hypot(hp[0]-c.x/2,hp[1]-c.y/2)>40)map.panBy([hp[0]-c.x/2,hp[1]-c.y/2],{animate:false})}
     }
     const now=performance.now()/1000;
     for(const [id,b] of Object.entries(S.lcBase)){
+      const m=M.lcs[id];if(!m||!m.xy)continue;
       const p=Math.min(1,Math.max(0,(now-b.base)/b.dur));
-      let a={up:0,lowering:p,down:1,raising:1-p}[b.state]??0;
-      const m=M.lcs[id];if(!m)continue;
-      for(const arm of m.arms){arm.arm.setAttribute("transform",`translate(${arm.px},${arm.py}) rotate(${(a*90).toFixed(1)})`);
-        arm.lamp.setAttribute("class","lamp"+(b.state!=="up"?" on":""))}
+      const a={up:0,lowering:p,down:1,raising:1-p}[b.state]??0;
+      const len=Math.max(14,Math.min(46,6.5*pxm)),off=Math.max(7,Math.min(22,3.2*pxm)),ca=Math.cos(m.ang),sa=Math.sin(m.ang);
+      m.arms.forEach((arm,i)=>{const sd=i?1:-1;
+        const px=m.xy[0]-sa*off*sd+ca*len*.5*sd,py=m.xy[1]+ca*off*sd+sa*len*.5*sd;
+        const L2=len*(0.18+0.82*a),ex=px-ca*L2*sd,ey=py-sa*L2*sd;
+        for(const ln of [arm.base,arm.stripe]){ln.setAttribute("x1",px.toFixed(1));ln.setAttribute("y1",py.toFixed(1));ln.setAttribute("x2",ex.toFixed(1));ln.setAttribute("y2",ey.toFixed(1))}
+        arm.lamp.setAttribute("cx",px.toFixed(1));arm.lamp.setAttribute("cy",py.toFixed(1));
+        arm.lamp.setAttribute("class","lamp"+(b.state!=="up"?" on":""))});
     }
   }
   requestAnimationFrame(frame);
+}
+function renderFollow(){
+  const st=S.state;if(!st)return;const box=$("#follow");
+  const html=st.trains.map(t=>{const tt=t.timetable||{},dl=tt.delay?`<b class="late">+${tt.delay}'</b>`:"";
+    return `<button data-t="${t.id}" class="${follow===t.id?"on":""}"><span class="sbb">S9</span>${esc(t.service.replace(/^S9\s*/,""))} → ${esc(tt.to||t.dest)} ${dl}</button>`}).join("");
+  if(box.dataset.h!==html){box.dataset.h=html;box.innerHTML=html;
+    box.querySelectorAll("button").forEach(b=>b.onclick=()=>{follow=follow===b.dataset.t?null:b.dataset.t;
+      if(follow)map.setZoom(Math.max(map.getZoom(),16));renderFollow()})}
+}
+async function loadBoard(){
+  try{const d=await (await fetch("/api/v1/timetable")).json();const now=Date.now()/1000;
+    const rows=d.rows.filter(r=>r.dep>now-120).slice(0,4);
+    $("#board").innerHTML=`<div class="bh"><span>Hochdorf · departures</span><small>${esc(rows[0]?.source||"")}</small></div>`+
+      rows.map(r=>{const t=new Date(r.dep*1000),hm=t.toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit",hour12:false});
+        return `<div class="br"><span class="tm">${hm}</span><span class="sbb">S9</span><span class="to">${esc(r.to)}</span><span class="pf">${esc(r.platform||"")}</span><span class="dl">${r.delay?"+"+r.delay+"'":""}</span></div>`}).join("")}
+  catch(e){}
 }
 
 /* ================================================================ sidebar & tags */
@@ -596,7 +661,7 @@ function renderSidebar(){
     html+="</div>";
   }
   $("#assets").innerHTML=html||'<div class="insp-empty">No assets match.</div>';
-  document.querySelectorAll(".arow").forEach(r=>r.onclick=()=>{select(r.dataset.id);$("#sidebar").classList.remove("open")});
+  document.querySelectorAll(".arow").forEach(r=>r.onclick=()=>{select(r.dataset.id);const tg=M.tags[r.dataset.id];if(map&&tg&&tg.ll){follow=null;map.flyTo(tg.ll,Math.max(map.getZoom(),16),{duration:.8})}$("#sidebar").classList.remove("open")});
   for(const a of f.assets){const t=M.tags[a.asset_id];if(t){t.d.setAttribute("fill",css(STATUS_COL[a.status].slice(4,-1)));
     t.g.classList.toggle("sel",a.asset_id===S.sel)}}
 }
@@ -626,10 +691,7 @@ function renderLinks(){
       <span>Lost messages</span><span>${l.lost_msgs}</span>
       <span>Rejected</span><span style="color:${nrej?"var(--sec)":"inherit"}">${nrej?rej.map(([k,v])=>`${esc(k)} ×${v}`).join("<br>"):"0"}</span>
       <span>Firmware</span><span>${esc(l.fw||"–")}</span></div></div>`}).join("");
-  for(const l of L){const z=M.zones[l.node_id];if(!z)continue;
-    z.rect.setAttribute("class","zone-bg"+(l.online?"":" offline"));
-    z.st.textContent=l.online?"● online":`● offline · ${l.buffered||0} buffered`;
-    z.st.setAttribute("fill",l.online?css("--ok"):css("--fault"))}
+  $("#zones").innerHTML=L.filter(l=>NODE_SITE[l.node_id]).map(l=>`<span class="${l.online?"":"off"}"><b style="color:${l.online?"var(--ok)":"var(--fault)"}">●</b> ${esc(NODE_SITE[l.node_id])} · ${l.online?"online":`offline, ${l.buffered||0} buffered`}</span>`).join("");
   renderSidebar();
 }
 function renderWos(){
@@ -860,7 +922,7 @@ window.addEventListener("resize",()=>{if(S.detail)renderInspector()});
 
 (async()=>{
   S.layout=await (await fetch("/api/v1/layout")).json();
-  buildMimic();requestAnimationFrame(frame);connect();
+  buildMimic();requestAnimationFrame(frame);connect();loadBoard();setInterval(loadBoard,30000);
 })();
 </script>
 </body>

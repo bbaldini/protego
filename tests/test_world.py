@@ -44,10 +44,11 @@ def test_failed_point_holds_train_at_signal_and_repair_releases_it():
 def test_level_crossing_is_down_whenever_a_train_is_on_it():
     w, _ = make_world()
     from protego.layout import LEVEL_CROSSINGS
+    from protego.world import TRAIN_LEN
     for i in range(int(900 / 0.1)):
         w.step(0.1)
         for lc, cfg in LEVEL_CROSSINGS.items():
             for tr in w.trains:
                 sl = tr.path.s_of(cfg["x"], 0)
-                if sl is not None and tr.s - 2.6 <= sl <= tr.s:
+                if sl is not None and tr.s - TRAIN_LEN <= sl <= tr.s:
                     assert w.lcs[lc]["state"] == "down", (lc, tr.tid)

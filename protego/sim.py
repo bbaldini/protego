@@ -139,7 +139,10 @@ def live(send_http, send_raw, fleet, loggers, rng):
     """Real-time mode: trains run on the line, the interlocking gateway streams its state."""
     assets = {a.asset_id: a for v in fleet.values() for a in v}
     node_of = {a.asset_id: n for n, v in fleet.items() for a in v}
-    world = World(assets, rng)
+    from .sbb import Board
+    board = Board()
+    board._fetch()                      # first timetable read before the trains are named
+    world = World(assets, rng, board=board)
     gw = loggers["ixl-gw"]
     outage_until: dict[str, float] = {}
     next_snap = next_flush = 0.0

@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from .analytics import LIMITS, STATUS_ORDER, assess
 from .config import GATEWAYS, SITES, dev_keys
 from .layout import layout_json
+from .sbb import Board
 from .protocol import NodeState, Rejected, Verifier
 from .store import Store
 
@@ -211,6 +212,15 @@ def create_app(db_path: str = ":memory:", keys=None) -> FastAPI:
     @app.get("/api/v1/layout")
     def layout():
         return layout_json()
+
+    board = Board(online=os.environ.get("PROTEGO_OFFLINE") != "1")
+    board.departures()                  # start the first fetch in the background
+
+    @app.get("/api/v1/timetable")
+    def timetable():
+        """Next S9 departures at Hochdorf (SBB real-time data via transport.opendata.ch)."""
+        rows = board.departures()
+        return {"station": "Hochdorf", "rows": rows[:8], "fetched": board.fetched, "error": board.error}
 
     @app.get("/api/v1/fleet")
     def fleet():

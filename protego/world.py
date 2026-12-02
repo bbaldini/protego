@@ -4,8 +4,8 @@ This is test-bench code, not product code. It plays the role of the
 physical line so that the product (edge -> server -> console) can be seen
 working in real time:
 
-* two trains shuttle West/Branch <-> East/Depot on a single-track line
-  and cross at Station B;
+* two trains shuttle Lenzburg <-> Luzern / Eschenbach on the single-track
+  Seetal line and cross at Hochdorf;
 * a toy interlocking reserves stretches, sets points and holds trains at
   signals when a route cannot be set (e.g. an obstructed point machine);
 * level crossings close ahead of trains;
@@ -24,9 +24,9 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .layout import LEGS_EAST, LEVEL_CROSSINGS, PIECES, POINTS, TRACK_CIRCUITS
+from .layout import LEGS_EAST, LEVEL_CROSSINGS, PIECES, POINTS, TERMINALS, TRACK_CIRCUITS
 
-TRAIN_LEN = 4.0
+TRAIN_LEN = 0.9                       # ~100 m: two coupled GTW units
 VMAX, ACC, DEC = 1.4, 0.16, 0.28      # schematic units / s, / s^2
 STRIKE_IN = 30.0                      # LC closes when a train is this far away
 SPEED_FACTOR = 6                      # train motion is accelerated for the demo
@@ -111,15 +111,21 @@ class Train:
     origin: str = ""
     dest: str = ""
     departed: bool = False
+    timetable: dict = field(default_factory=dict)
 
 
-TERMINAL_NAMES = {"M1": "West", "B1": "Branch", "ME": "East", "DP": "Depot"}
+TERMINAL_NAMES = TERMINALS
 
 
 class World:
-    def __init__(self, assets: dict, rng: np.random.Generator, now: float | None = None):
-        """`assets` maps asset id -> asset model object (from sim.build_fleet)."""
-        self.assets, self.rng = assets, rng
+    def __init__(self, assets: dict, rng: np.random.Generator, now: float | None = None, board=None):
+        """`assets` maps asset id -> asset model object (from sim.build_fleet).
+
+        `board` (optional, protego.sbb.Board) names each trip after the next real
+        S9 departure from Hochdorf in its direction.
+        """
+        self.assets, self.rng, self.board = assets, rng, board
+        self.trains: list = []
         self.t = time.time() if now is None else now
         self.points = {pm: {"pos": "N", "moving": False, "target": None, "until": 0.0,
                             "failed": False, "raw": None} for pm in POINTS}
@@ -130,8 +136,8 @@ class World:
         self.completed_work: list[str] = []
         self.pending_repairs: list[tuple[float, str]] = []
         self.trains = [
-            self._new_trip("T1", "R 2251", +1, "M1", head_from_start=TRAIN_LEN + 0.6),
-            self._new_trip("T2", "R 2254", -1, "ME", head_from_start=TRAIN_LEN + 0.6),
+            self._new_trip("T1", "S9", +1, "M1", head_from_start=TRAIN_LEN + 0.6),
+            self._new_trip("T2", "S9", -1, "ME", head_from_start=TRAIN_LEN + 0.6),
         ]
         self.trains[0].dwell_until = self.t + 2
         self.trains[1].dwell_until = self.t + 6
@@ -187,8 +193,13 @@ class World:
         legs = self._plan(direction, start_piece)
         path = self._finalise(legs, direction)
         end_piece = legs[-1].pieces[-1]
+        timetable = {}
+        if self.board is not None:
+            taken = {t.service for t in self.trains if t.tid != tid}
+            timetable = self.board.next_service(direction, taken)
+            service = timetable["train"]
         tr = Train(tid, service, direction, legs, path, s=head_from_start,
-                   origin=TERMINAL_NAMES[start_piece], dest=TERMINAL_NAMES[end_piece])
+                   origin=TERMINAL_NAMES[start_piece], dest=TERMINAL_NAMES[end_piece], timetable=timetable)
         tr.legs[0].granted = False
         return tr
 
@@ -423,6 +434,7 @@ class World:
                 "eoa": round(self._lc_stop(tr, self._eoa(tr)), 3), "held": tr.held,
                 "origin": tr.origin, "dest": tr.dest,
                 "dwell": max(0.0, round(tr.dwell_until - self.t, 1)),
+                "timetable": tr.timetable,
             } for tr in self.trains],
             "occupied": sorted(self.occupied()),
             "routes": sorted(self.routes()),

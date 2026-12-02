@@ -7,13 +7,16 @@ artefacts as well as the code: requirements with automated traceability,
 architecture, cybersecurity concept, V&V plan, configuration
 management, design-to-cost and risk register.
 
-> Portfolio project. The sensors, the trains and the interlocking are
-> **simulated** (behavioural models on a test bench). Everything from the
-> datalogger onwards is the real data chain. Prices and failure rates are
-> illustrative. The point is the end-to-end product method: what to build,
-> why, how it is verified, and what it costs.
+> Portfolio project. The demo runs on a **real line**: the SBB Seetal line
+> (S9 Lenzburg – Luzern) between Baldegg and Eschenbach LU, drawn on
+> swisstopo aerial imagery with track geometry from OpenStreetMap. The
+> **timetable is live** (next S9 departures and delays at Hochdorf).
+> The sensors, the train movements and the interlocking are **simulated**
+> on a test bench; everything from the datalogger onwards is the real data
+> chain. Prices and failure rates are illustrative. Not affiliated with or
+> endorsed by SBB.
 
-![Live line diagram](docs/img/live-line.gif)
+![Live line on aerial imagery](docs/img/live-line.gif)
 
 ## Try it
 
@@ -24,11 +27,17 @@ python -m protego.demo          # builds 30 days of history, starts the line, op
 
 The console opens at http://127.0.0.1:8820. It shows:
 
-- **Line overview**: a live track diagram fed by the interlocking diagnostic
-  gateway. It shows occupied sections, set routes, point blades, signals,
-  level-crossing barriers and the two trains crossing at Station B.
+- **Line overview**: the real line on swisstopo aerial imagery (pan and
+  zoom down to single tracks), fed by the interlocking diagnostic gateway.
+  It shows occupied sections, set routes, point blades, signals and
+  level-crossing barriers. The two trains are drawn as Stadler GTW double
+  units and take the number, destination and delay of the next real S9
+  departures, crossing at Hochdorf as the timetable does (track 1 to
+  Luzern, track 2 to Lenzburg). A departure board, quick views and
+  *follow train* buttons sit on the map.
 - **Assets**: eleven point machines, track circuits and level crossings
-  across three sites, each with status and health.
+  placed on real switches and crossings (Baldegg, Hochdorf, Hochdorf
+  Schönau, Eschenbach LU), each with status and health.
 - **Asset panel**: health gauge, remaining useful life, the diagnosis in
   plain words, a *live scope* of the motor current against the
   commissioning signature, and 30-day trends against alert and fault
@@ -50,6 +59,19 @@ What happens when you open it:
   rejected and logged).
 
 ![Maintenance console](docs/img/console.png)
+
+## Data sources
+
+| What | Source | Licence |
+|---|---|---|
+| Aerial imagery | swisstopo SWISSIMAGE (WMTS, loaded by the browser) | © swisstopo, free geodata (OGD) |
+| Track geometry, switches, level crossings | OpenStreetMap, extracted by `tools/build_geo.py` into `protego/data/seetal.json` | © OpenStreetMap contributors, ODbL |
+| S9 departures and delays at Hochdorf | [transport.opendata.ch](https://transport.opendata.ch) (Swiss public transport API, no key) | opentransportdata.swiss terms |
+
+Train positions are not published as open data: they are simulated from
+the timetable. Without network access the console still works, on a dark
+background and with the regular half-hourly timetable
+(`PROTEGO_OFFLINE=1` forces it on the server).
 
 ## What it does
 
@@ -120,11 +142,12 @@ requirement in the current baseline is not covered:
 ```
 protego/        datalogger.py (edge) · protocol.py (secure envelope) · store.py · analytics.py (health, trend, RUL)
                server.py (API + live stream) · demo.py (one-command demo)
+               sbb.py (live S9 timetable) · geo.py + data/seetal.json (real line geometry)
                test bench: assets.py (asset models) · world.py + layout.py (trains, toy interlocking) · sim.py
-dashboard/     maintenance console (single HTML file, vanilla JS + SVG + canvas, no build step)
+dashboard/     maintenance console (single HTML file, vanilla JS + Leaflet + SVG + canvas, no build step)
 requirements/  system requirements (YAML)
 hardware/      BOM and cost / reliability model
-tools/         trace.py (traceability gate) · dtc.py (design-to-cost)
+tools/         trace.py (traceability gate) · dtc.py (design-to-cost) · build_geo.py (line geometry from OSM)
 tests/         unit + integration tests, each tagged with the requirements it verifies
 docs/          engineering documents, generated matrix and DtC study
 ```

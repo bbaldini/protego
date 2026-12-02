@@ -1,3 +1,5 @@
+import os
+os.environ.setdefault("PROTEGO_OFFLINE", "1")
 import sys
 import warnings
 from pathlib import Path

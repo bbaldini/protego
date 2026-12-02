@@ -57,6 +57,7 @@ and train positions, with the same signed envelope as the dataloggers.
 |---|---|---|
 | Asset models (simulated sensors) | `protego/assets.py` | test bench |
 | Simulated line: trains, toy interlocking | `protego/world.py`, `protego/layout.py` | test bench |
+| Real line geometry (SBB Seetal, OSM) and live S9 timetable | `protego/geo.py`, `tools/build_geo.py`, `protego/sbb.py` | test bench / console |
 | One-command demo | `protego/demo.py` | test bench |
 | Feature extraction, store & forward, signing | `protego/datalogger.py` | site datalogger |
 | Message envelope and verification | `protego/protocol.py` | both ends |
