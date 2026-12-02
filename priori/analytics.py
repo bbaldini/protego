@@ -75,8 +75,13 @@ def _worse(status: str, other: str) -> str:
 
 
 def assess(kind: str, ts: np.ndarray, feats: dict[str, np.ndarray],
-           now: float | None = None, failed_ops: list[float] | None = None) -> dict:
+           now: float | None = None, failed_ops: list[float] | None = None,
+           reset_ts: float | None = None) -> dict:
     """Assess one asset. `ts` sorted epoch seconds, `feats[name]` aligned with ts.
+
+    `reset_ts` = time of the last completed maintenance: the baseline stays the
+    commissioning one, but recent level and trend only use data after it, and
+    failed operations before it are no longer counted.
 
     # implements: SYS-030, SYS-031, SYS-032, SYS-033, SYS-034, SYS-035
     """
@@ -87,6 +92,21 @@ def assess(kind: str, ts: np.ndarray, feats: dict[str, np.ndarray],
         out["reasons"].append(f"commissioning: {len(ts)}/{N_BASELINE} samples for baseline")
         return out
 
+    if reset_ts is not None:
+        failed_ops = [w for w in failed_ops or [] if w > reset_ts]
+        post = ts > reset_ts
+        if not post.any():
+            out["status"] = "WATCH"
+            out["health"] = None
+            out["reasons"].append("maintenance done, awaiting first operations to verify")
+            for lim in LIMITS[kind]:
+                base = float(np.median(feats[lim.feature][:N_BASELINE]))
+                alert, fault = _limits_abs(lim, base)
+                out["features"][lim.feature] = {
+                    "label": lim.label, "unit": lim.unit, "baseline": round(base, 3), "recent": None,
+                    "alert": round(alert, 3), "fault": round(fault, 3), "slope_per_day": 0.0, "rul_days": None}
+            return out
+
     for when in failed_ops or []:
         if now - when < DAY:
             out["status"] = "FAULT"
@@ -95,16 +115,18 @@ def assess(kind: str, ts: np.ndarray, feats: dict[str, np.ndarray],
             break
 
     for lim in LIMITS[kind]:
-        y = feats[lim.feature]
-        base = float(np.median(y[:N_BASELINE]))
+        y_all = feats[lim.feature]
+        base = float(np.median(y_all[:N_BASELINE]))
         alert, fault = _limits_abs(lim, base)
+        sel = ts > reset_ts if reset_ts is not None else np.ones(len(ts), bool)
+        y, ts_l = y_all[sel], ts[sel]
         recent = float(np.median(y[-5:]))
         span = fault - base
         dev = (recent - base) / span if span else 0.0
         health = 100.0 * (1 - float(np.clip(dev, 0, 1)))
 
         # daily medians over the last 21 days -> robust trend
-        day = np.floor((ts - ts[0]) / DAY)
+        day = np.floor((ts_l - ts_l[0]) / DAY)
         days = np.unique(day)[-21:]
         dm = np.array([np.median(y[day == d]) for d in days])
         rul = None
@@ -113,7 +135,7 @@ def assess(kind: str, ts: np.ndarray, feats: dict[str, np.ndarray],
             slope, icpt = theil_sen(days, dm)
             meaningful = abs(slope) * 14 > 0.10 * abs(span)
             if meaningful and np.sign(slope) == np.sign(span):
-                t_now = (now - ts[0]) / DAY
+                t_now = (now - ts_l[0]) / DAY
                 level_now = icpt + slope * t_now
                 rul = max(0.0, (fault - level_now) / slope)
 

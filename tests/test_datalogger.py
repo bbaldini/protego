@@ -12,7 +12,9 @@ def pm(**kw):
 
 @pytest.mark.req("SYS-010")
 def test_uplink_reduction_at_least_5x(demo):
-    for lg in demo["loggers"].values():
+    from priori.config import SITES
+    for n in SITES:
+        lg = demo["loggers"][n]
         assert lg.bytes_raw / lg.bytes_sent >= 5
 
 
@@ -25,7 +27,8 @@ def test_failed_throw_keeps_raw_curve():
     recs = [r for _, r in lg.buffer.peek(100)]
     failed = [r for r in recs if not r["f"]["completed"]]
     assert failed and all("raw" in r for r in failed)
-    assert not any("raw" in r for r in recs[:50])      # healthy throws: features only
+    assert "raw" in recs[0]                           # commissioning signature
+    assert not any("raw" in r for r in recs[1:50])    # healthy throws: features only
 
 
 @pytest.mark.req("SYS-011")
@@ -76,3 +79,47 @@ def test_outage_in_demo_lost_nothing(demo):
     links = demo["client"].get("/api/v1/links").json()["links"]
     assert all(n["lost_msgs"] == 0 for n in links)
     assert all(lg.buffer.dropped == 0 and len(lg.buffer) == 0 for lg in demo["loggers"].values())
+
+
+@pytest.mark.req("SYS-014")
+def test_raw_curves_streamed_on_demand():
+    m = pm()
+    lg = Datalogger("node-a", "k-a", b"secret-a")
+    for i in range(40):                       # past commissioning, healthy: no raw kept
+        lg.acquire(m.throw(i * 1800.0))
+    lg.flush(lambda env: {"ack": env["seq"], "raw_for": ["PM-T"]})   # a console opened the live view
+    lg.acquire(m.throw(41 * 1800.0))
+    assert "raw" in lg.buffer.peek(10)[-1][1]
+    lg.flush(lambda env: {"ack": env["seq"], "raw_for": []})         # view closed
+    lg.acquire(m.throw(42 * 1800.0))
+    assert "raw" not in lg.buffer.peek(10)[-1][1]
+
+
+@pytest.mark.req("SYS-014")
+def test_server_ack_carries_watched_assets():
+    from fastapi.testclient import TestClient
+    from priori.protocol import make_envelope
+    from priori.server import create_app
+
+    c = TestClient(create_app(":memory:", {"k-a": ("node-a", b"secret-a")}))
+    c.post("/api/v1/watch/PM-T")
+    ack = c.post("/api/v1/ingest", json=make_envelope("node-a", "k-a", 1, [], b"secret-a")).json()
+    assert ack["raw_for"] == ["PM-T"]
+
+
+@pytest.mark.req("SYS-015")
+def test_heartbeat_keeps_idle_node_online_and_silence_is_detected():
+    import time as _t
+    from fastapi.testclient import TestClient
+    from priori.server import create_app
+
+    app = create_app(":memory:", {"k-a": ("node-a", b"secret-a")})
+    lg = Datalogger("node-a", "k-a", b"secret-a")
+    with TestClient(app) as c:                       # runs the server watchdog
+        send = lambda env: c.post("/api/v1/ingest", json=env).json()  # noqa: E731
+        assert lg.heartbeat(send) and lg.seq == 1
+        node = {n["node_id"]: n for n in c.get("/api/v1/links").json()["links"]}["node-a"]
+        assert node["online"] and node["lost_msgs"] == 0
+        _t.sleep(7.5)                                # silence > 6 s
+        node = {n["node_id"]: n for n in c.get("/api/v1/links").json()["links"]}["node-a"]
+        assert not node["online"]

@@ -74,3 +74,17 @@ def test_every_non_ok_status_is_explained(demo):
     for a in demo["fleet"].values():
         if a["status"] != "OK":
             assert a["reasons"], a["asset_id"]
+
+
+@pytest.mark.req("SYS-036")
+def test_repair_resets_failures_and_waits_for_verification():
+    ts, f = pm_history(10, 0.0)
+    failed = [float(ts[-3])]
+    assert assess("point_machine", ts, f, failed_ops=failed)["status"] == "FAULT"
+    repaired_at = float(ts[-1]) + 60
+    a = assess("point_machine", ts, f, now=repaired_at + 10, failed_ops=failed, reset_ts=repaired_at)
+    assert a["status"] == "WATCH" and "awaiting" in a["reasons"][0]
+    ts2 = np.concatenate([ts, ts[-6:] + 86400 * 3])     # healthy operations after the repair
+    f2 = {k: np.concatenate([v, v[-6:]]) for k, v in f.items()}
+    a = assess("point_machine", ts2, f2, failed_ops=failed, reset_ts=repaired_at)
+    assert a["status"] == "OK"

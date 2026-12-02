@@ -1,4 +1,4 @@
-# Priori - system requirements (baseline BL1.2)
+# Priori - system requirements (baseline BL1.3)
 #
 # verification: T = test, A = analysis, I = inspection, D = demonstration
 # T requirements must be covered by at least one test marked
@@ -54,6 +54,16 @@ requirements:
     baseline: BL1.0
 
   # --- communication security (EN 50159 threats, IEC 62443 SL-T 2) ------------
+  - id: SYS-014
+    text: "While a maintainer has the live view of a point machine open, the edge shall stream the raw current curve of every operation of that asset; otherwise raw curves follow SYS-011."
+    parent: STK-01
+    verification: T
+    baseline: BL1.3
+  - id: SYS-015
+    text: "An idle datalogger shall send a signed heartbeat at least every 2 s in live operation, so that the server can tell 'nothing to report' from 'link lost' and raise a link-lost event within 6 s."
+    parent: STK-03
+    verification: T
+    baseline: BL1.3
   - id: SYS-020
     text: "Every message shall carry a MAC computed with a per-node key bound to the node identity; messages with an invalid MAC or a key/node mismatch shall be rejected."
     parent: STK-03
@@ -123,6 +133,12 @@ requirements:
     verification: T
     baseline: BL1.0
 
+  - id: SYS-036
+    text: "When a work order is closed, failed operations before the repair shall no longer count, and the asset shall stay in WATCH until new operations verify the repair."
+    parent: STK-01
+    verification: T
+    baseline: BL1.3
+
   # --- HMI --------------------------------------------------------------------
   - id: SYS-040
     text: "The maintenance console shall show fleet status, per-asset trends with limits, raw curves and link/security events."
@@ -130,6 +146,18 @@ requirements:
     verification: D
     evidence: docs/05-vv-plan.md
     baseline: BL1.0
+  - id: SYS-041
+    text: "The console shall show a live line diagram (occupancy, routes, point positions, level crossings, signals, trains) updated at least once per second, from the interlocking diagnostic gateway."
+    parent: STK-01
+    verification: D
+    evidence: docs/05-vv-plan.md
+    baseline: BL1.3
+  - id: SYS-042
+    text: "Maintainers shall be able to open a work order from the asset panel and follow it to closure in the console."
+    parent: STK-01
+    verification: D
+    evidence: docs/05-vv-plan.md
+    baseline: BL1.3
 
   # --- hardware (allocated to the industrial baseline) -------------------------
   - id: SYS-050

@@ -19,7 +19,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-CURRENT_BASELINE = "BL1.2"
+CURRENT_BASELINE = "BL1.3"
 
 
 def bl(s: str) -> tuple[int, ...]:

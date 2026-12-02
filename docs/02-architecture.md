@@ -32,6 +32,12 @@ flowchart LR
 Dotted arrows are **listen-only**. There is no arrow from Zone 2 into
 Zone 1.
 
+From BL1.3 a second Zone 2 source feeds the live console: the
+**interlocking diagnostic gateway** (`ixl-gw`). It reads the interlocking's
+event-recorder output through a one-way link (data diode) and sends
+occupancy, routes, point positions, signal aspects, level-crossing states
+and train positions, with the same signed envelope as the dataloggers.
+
 ## Key architectural decisions
 
 | # | Decision | Rationale | Requirement |
@@ -41,6 +47,8 @@ Zone 1.
 | AD-3 | Feature extraction at the edge; raw curves only for failures and rate-limited anomalies. | Cuts uplink volume (≥ 5×) and data cost, keeps the waveform the maintainer needs. | SYS-010, SYS-011 |
 | AD-4 | One concentrator per equipment room instead of one node per asset. | Design-to-cost: 3× lower TCO and 10× fewer field failures per site ([07](07-design-to-cost.md)). | SYS-053 |
 | AD-5 | Message protection against EN 50159 threats, even though the data is non-vital. | Untrustworthy diagnostics are worse than none: forged "healthy" values would hide a degradation. | SYS-020…024 |
+| AD-7 | Raw curves streamed **on demand**: the server's acknowledgement lists the assets a maintainer is looking at, and only those send full curves. | Waveforms when someone needs them, no bandwidth when nobody looks. The downlink only carries this list; it cannot reach Zone 1. | SYS-014 |
+| AD-8 | Push to consoles with server-sent events, not polling. | Sub-second updates with one HTTP connection per console. | SYS-041 |
 | AD-6 | Explainable analytics (baseline, limits, robust trend) before machine learning. | Maintainers have to trust and act on an alarm; limits are configuration items that can be reviewed and changed under control. ML is in the roadmap once labelled failures exist. | SYS-030…035 |
 
 ## Software components (this repository)
@@ -48,6 +56,8 @@ Zone 1.
 | Component | File | Runs on |
 |---|---|---|
 | Asset models (simulated sensors) | `priori/assets.py` | test bench |
+| Simulated line: trains, toy interlocking | `priori/world.py`, `priori/layout.py` | test bench |
+| One-command demo | `priori/demo.py` | test bench |
 | Feature extraction, store & forward, signing | `priori/datalogger.py` | site datalogger |
 | Message envelope and verification | `priori/protocol.py` | both ends |
 | Storage | `priori/store.py` | server |
@@ -60,5 +70,6 @@ Zone 1.
 |---|---|---|---|
 | I-1 | Asset → sensor | analog current / voltage, contacts | galvanic isolation, listen-only |
 | I-2 | Datalogger → server (conduit C1) | JSON envelope: node, key id, sequence, send time, records, firmware version, HMAC-SHA256 | see [04-cybersecurity](04-cybersecurity.md) |
-| I-3 | Server → console | REST `/api/v1/fleet`, `/assets/{id}`, `/links` | TLS + SSO (BL2.0) |
+| I-3 | Server → console | REST `/api/v1/fleet`, `/assets/{id}`, `/links`, `/workorders`; SSE `/api/v1/stream` | TLS + SSO (BL2.0) |
+| I-5 | Interlocking → gateway | event-recorder output, one-way | data diode |
 | I-4 | Server → CMMS | work-order proposal | planned BL2.1 |

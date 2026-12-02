@@ -1,53 +1,154 @@
-"""Central maintenance server: ingestion, condition assessment, REST API, dashboard."""
+"""Central maintenance server: ingestion, condition assessment, live stream, REST API, console."""
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import json
 import os
 import time
+from collections import deque
 from pathlib import Path
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, StreamingResponse
 
-from .config import SITES, dev_keys
 from .analytics import LIMITS, STATUS_ORDER, assess
-import json
-
+from .config import GATEWAYS, SITES, dev_keys
+from .layout import layout_json
 from .protocol import NodeState, Rejected, Verifier
 from .store import Store
 
 DASHBOARD = Path(__file__).resolve().parent.parent / "dashboard" / "index.html"
+LIVE_WINDOW_S = 60          # records younger than this are pushed to live consoles
+OFFLINE_AFTER_S = 6.0       # a live node silent for longer is shown offline
+WATCH_TTL_S = 15.0
 
 
 def asset_view(store: Store, asset: dict, now: float | None = None) -> dict:
     rows = store.series(asset["asset_id"])
     kind = asset["kind"]
+    reset = store.last_repair(asset["asset_id"])
     failed = [ts for ts, f in rows if f.get("completed") is False]
     if kind == "point_machine":
         rows = [(ts, f) for ts, f in rows if f.get("completed", True)]
     if kind == "track_circuit":
         rows = [(ts, f) for ts, f in rows if not f.get("occupied")]
+    site = SITES.get(asset["node_id"], asset["node_id"])
     if not rows:
-        return {**asset, "site": SITES.get(asset["node_id"], ""), "status": "WATCH", "health": None, "rul_days": None,
-                "reasons": ["no data yet"], "features": {}, "last_ts": None}
+        return {**asset, "site": site, "status": "WATCH", "health": None, "rul_days": None,
+                "reasons": ["no data yet"], "features": {}, "last_ts": None, "n": 0, "failed_ops": 0}
     ts = np.array([r[0] for r in rows])
     feats = {lim.feature: np.array([r[1][lim.feature] for r in rows]) for lim in LIMITS[kind]}
-    a = assess(kind, ts, feats, now=now, failed_ops=failed)
-    asset = {**asset, "site": SITES.get(asset["node_id"], asset["node_id"])}
-    return {**asset, **a, "last_ts": float(ts[-1]), "n": len(rows), "failed_ops": len(failed)}
+    a = assess(kind, ts, feats, now=now or time.time(), failed_ops=failed, reset_ts=reset)
+    last_failed = failed[-1] if failed and not (reset and failed[-1] <= reset) else None
+    return {**asset, "site": site, **a, "last_ts": float(ts[-1]), "n": len(rows),
+            "failed_ops": len(failed), "last_failed": last_failed, "last_repair": reset}
 
 
 def create_app(db_path: str = ":memory:", keys=None) -> FastAPI:
-    app = FastAPI(title="Priori — signalling remote diagnostics", version="1.2.0")
     store = Store(db_path)
     verifier = Verifier(keys or dev_keys())
     last_seen: dict[str, float] = {}
+    node_meta: dict[str, dict] = {}
+    offline: set[str] = set()
+    live_nodes: set[str] = set()     # nodes streaming in real time (not replaying history)
+    watch: dict[str, float] = {}
+    demo_cmds: deque = deque()
+    events: deque = deque(maxlen=400)
+    subscribers: set[asyncio.Queue] = set()
+    live = {"state": None}
+    cache = {"fleet": None, "at": 0.0, "dirty": True}
+
     for node, seq, digest, lost, rejected, seen in store.load_nodes():   # implements: SYS-026
         verifier.nodes[node] = NodeState(seq, digest, lost, json.loads(rejected))
         if seen:
             last_seen[node] = seen
+
+    # ------------------------------------------------------------------ live hub
+    def publish(msg: dict):
+        for q in list(subscribers):
+            with contextlib.suppress(asyncio.QueueFull):
+                q.put_nowait(msg)
+
+    def event(level: str, source: str, text: str, ts: float | None = None):
+        e = {"t": ts or time.time(), "level": level, "source": source, "text": text}
+        events.append(e)
+        publish({"type": "event", "event": e})
+
+    def fleet_payload():
+        views = [asset_view(store, a) for a in store.assets()]
+        for v in views:
+            v.pop("features", None)
+        views.sort(key=lambda v: (-STATUS_ORDER.index(v["status"]), v["asset_id"]))
+        summary = {s: sum(v["status"] == s for v in views) for s in STATUS_ORDER}
+        healths = [v["health"] for v in views if v["health"] is not None]
+        return {"summary": summary, "assets": views, "ops_1h": store.count_ops_since(time.time() - 3600),
+                "avg_health": round(float(np.mean(healths)), 1) if healths else None}
+
+    def fleet_cached(max_age=2.5):
+        if cache["fleet"] is None or (cache["dirty"] and time.time() - cache["at"] > max_age):
+            cache.update(fleet=fleet_payload(), at=time.time(), dirty=False)
+        return cache["fleet"]
+
+    def links_payload():
+        out = []
+        counts = store.counts()
+        now = time.time()
+        known = [*SITES, *GATEWAYS]
+        for node in known + sorted(n for n in verifier.nodes if n not in known and n in {
+                b for b, _ in verifier.keys.values()}):
+            st = verifier.nodes.get(node, NodeState())
+            seen = last_seen.get(node)
+            out.append({"node_id": node, "label": SITES.get(node) or GATEWAYS.get(node),
+                        "last_seq": st.last_seq, "lost_msgs": st.lost, "rejected": st.rejected,
+                        "records": counts.get(node, 0), "last_seen": seen,
+                        "online": bool(seen and now - seen < OFFLINE_AFTER_S),
+                        "buffered": node_meta.get(node, {}).get("buffered", 0),
+                        "fw": node_meta.get(node, {}).get("fw")})
+        return out
+
+    def asset_status(aid: str) -> str:
+        for a in (cache["fleet"] or {}).get("assets", []):
+            if a["asset_id"] == aid:
+                return a["status"]
+        return "OK"
+
+    def op_event(r: dict):
+        f, aid = r["f"], r["asset_id"]
+        if r["kind"] == "point_machine":
+            if not f["completed"]:
+                event("error", aid, f"{aid} did not complete its throw (timeout {f['throw_s']:.1f} s) "
+                                    f"— obstruction suspected", r["ts"])
+            else:
+                lvl = "warn" if asset_status(aid) in ("ALERT", "FAULT") else "info"
+                event(lvl, aid, f"{aid} thrown in {f['throw_s']:.2f} s · running current {f['i_run']:.2f} A",
+                      r["ts"])
+        elif r["kind"] == "level_crossing":
+            lvl = "warn" if f["battery_v"] < 24.0 or asset_status(aid) in ("ALERT", "FAULT") else "info"
+            event(lvl, aid, f"{aid} barriers down in {f['lower_s']:.1f} s · battery {f['battery_v']:.1f} V",
+                  r["ts"])
+
+    async def watchdog():
+        while True:
+            await asyncio.sleep(1.0)
+            now = time.time()
+            for node, seen in list(last_seen.items()):
+                if node in live_nodes and node not in offline and OFFLINE_AFTER_S < now - seen < 120:
+                    offline.add(node)
+                    event("error", node, f"{node} uplink lost — datalogger buffering locally")
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_app):
+        task = asyncio.create_task(watchdog())
+        yield
+        task.cancel()
+
+    app = FastAPI(title="Priori — signalling remote diagnostics", version="2.0.0", lifespan=lifespan)
     app.state.store, app.state.verifier = store, verifier
 
+    # ------------------------------------------------------------------ ingest
     @app.post("/api/v1/ingest")
     async def ingest(request: Request):
         env = await request.json()
@@ -58,25 +159,62 @@ def create_app(db_path: str = ":memory:", keys=None) -> FastAPI:
             store.audit(time.time(), node, "rejected", e.reason)
             if node in verifier.nodes:
                 store.save_node(node, verifier.nodes[node], last_seen.get(node))
+            event("security", node, f"message claiming to be {node} rejected: {e.reason}")
             raise HTTPException(status_code=401 if "mac" in e.reason or "key" in e.reason else 409,
                                 detail=e.reason)
+        now = time.time()
+        reply = {"ack": env["seq"], "stored": 0, "duplicate": res["duplicate"],
+                 "raw_for": [a for a, exp in watch.items() if exp > now]}
+        if node in GATEWAYS and demo_cmds:
+            reply["demo"] = [demo_cmds.popleft() for _ in range(len(demo_cmds))]
         if res["duplicate"]:
-            return {"ack": env["seq"], "stored": 0, "duplicate": True}
+            return reply
         if res["gap"]:
-            store.audit(time.time(), node, "sequence_gap", f"{res['gap']} message(s) lost")
-        store.add_records(node, env["records"])
-        last_seen[node] = time.time()
-        store.save_node(node, verifier.nodes[node], last_seen[node])
-        return {"ack": env["seq"], "stored": len(env["records"]), "duplicate": False}
+            store.audit(now, node, "sequence_gap", f"{res['gap']} message(s) lost")
+            event("warn", node, f"{res['gap']} message(s) from {node} lost (sequence gap)")
+        meta = env.get("meta") or {}
+        node_meta[node] = {**meta, "fw": env.get("fw")}
+        if node in offline:
+            offline.discard(node)
+            n = len(env["records"]) + meta.get("buffered", 0)
+            event("ok", node, f"{node} back online — delivering {n} buffered records, nothing lost")
+
+        if not env["records"] or any(r["kind"] == "ixl" or now - r["ts"] < 10 for r in env["records"]):
+            live_nodes.add(node)
+        records = [r for r in env["records"] if r["kind"] != "ixl"]
+        for r in env["records"]:
+            if r["kind"] != "ixl":
+                continue
+            st = r["f"]
+            live["state"] = st
+            publish({"type": "state", "state": st})
+            for e in st.get("events", []):
+                event(e["level"], e["source"], e["text"], e["t"])
+            for aid in st.get("completed_work", []):
+                wo = store.close_workorder(aid, r["ts"])
+                store.add_repair(aid, r["ts"])
+                cache.update(fleet=None, dirty=True)
+                event("ok", aid, f"{wo + ' closed — ' if wo else ''}{aid} back in service")
+        if records:
+            store.add_records(node, records)
+            cache["dirty"] = True
+            for r in records:
+                if now - r["ts"] < LIVE_WINDOW_S:
+                    publish({"type": "op", "node": node, "rec": r})
+                    op_event(r)
+        last_seen[node] = now
+        store.save_node(node, verifier.nodes[node], now)
+        reply["stored"] = len(records)
+        return reply
+
+    # ------------------------------------------------------------------ read API
+    @app.get("/api/v1/layout")
+    def layout():
+        return layout_json()
 
     @app.get("/api/v1/fleet")
     def fleet():
-        views = [asset_view(store, a) for a in store.assets()]
-        for v in views:
-            v.pop("features", None)
-        views.sort(key=lambda v: (-STATUS_ORDER.index(v["status"]), v["asset_id"]))
-        summary = {s: sum(v["status"] == s for v in views) for s in STATUS_ORDER}
-        return {"summary": summary, "assets": views}
+        return fleet_cached(0)
 
     @app.get("/api/v1/assets/{asset_id}")
     def asset(asset_id: str):
@@ -85,20 +223,79 @@ def create_app(db_path: str = ":memory:", keys=None) -> FastAPI:
             raise HTTPException(404, "unknown asset")
         view = asset_view(store, match[0])
         rows = store.series(asset_id)
-        step = max(1, len(rows) // 1500)  # decimate for the browser
+        step = max(1, len(rows) // 1200)
         view["series"] = [{"ts": ts, **f} for ts, f in rows[::step]]
-        view["curves"] = store.curves(asset_id)
+        view["curves"] = store.curves(asset_id, 3)
+        view["reference"] = store.first_curve(asset_id)
+        view["workorders"] = store.workorders(asset_id)
         return view
 
     @app.get("/api/v1/links")
     def links():
-        out = []
-        counts = store.counts()
-        for node, st in verifier.nodes.items():
-            out.append({"node_id": node, "last_seq": st.last_seq, "lost_msgs": st.lost,
-                        "rejected": st.rejected, "records": counts.get(node, 0),
-                        "last_seen": last_seen.get(node)})
-        return {"links": sorted(out, key=lambda x: x["node_id"]), "audit": store.audit_log(30)}
+        return {"links": links_payload(), "audit": store.audit_log(30)}
+
+    @app.get("/api/v1/workorders")
+    def workorders():
+        return store.workorders()
+
+    # ------------------------------------------------------------------ actions
+    @app.post("/api/v1/watch/{asset_id}")
+    def watch_asset(asset_id: str):
+        """A console has a live view open: the edge streams raw curves on demand (SYS-014)."""
+        watch[asset_id] = time.time() + WATCH_TTL_S
+        return {"watching": asset_id, "until": watch[asset_id]}
+
+    @app.post("/api/v1/workorders")
+    async def create_workorder(request: Request):
+        body = await request.json()
+        aid = body.get("asset_id")
+        if aid not in {a["asset_id"] for a in store.assets()}:
+            raise HTTPException(404, "unknown asset")
+        wo = store.create_workorder(aid, body.get("note", ""))
+        demo_cmds.append({"action": "repair", "target": aid})    # the simulated field team
+        event("info", aid, f"{wo} opened — maintenance team dispatched to {aid}")
+        return {"id": wo}
+
+    @app.post("/api/v1/demo")
+    async def demo(request: Request):
+        """Scenario injection for the demo (delivered to the simulator, never to a product node)."""
+        body = await request.json()
+        if body.get("action") not in ("obstruct", "outage", "attack"):
+            raise HTTPException(400, "unknown action")
+        demo_cmds.append(body)
+        return {"queued": body}
+
+    # ------------------------------------------------------------------ live stream (SSE)
+    @app.get("/api/v1/stream")
+    async def stream(request: Request):
+        q: asyncio.Queue = asyncio.Queue(maxsize=1000)
+        subscribers.add(q)
+
+        async def gen():
+            try:
+                hello = {"type": "hello", "state": live["state"], "events": list(events)[-80:],
+                         "fleet": await run_in_threadpool(fleet_cached, 0),
+                         "links": links_payload(), "workorders": store.workorders()}
+                yield f"data: {json.dumps(hello)}\n\n"
+                last_periodic = time.time()
+                while not await request.is_disconnected():
+                    try:
+                        msg = await asyncio.wait_for(q.get(), timeout=1.0)
+                        yield f"data: {json.dumps(msg)}\n\n"
+                    except asyncio.TimeoutError:
+                        pass
+                    if time.time() - last_periodic > 2.0:
+                        last_periodic = time.time()
+                        fl = await run_in_threadpool(fleet_cached)
+                        yield f"data: {json.dumps({'type': 'fleet', 'fleet': fl})}\n\n"
+                        links_msg = {"type": "links", "links": links_payload(),
+                                     "workorders": store.workorders()}
+                        yield f"data: {json.dumps(links_msg)}\n\n"
+            finally:
+                subscribers.discard(q)
+
+        return StreamingResponse(gen(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     @app.get("/")
     def dashboard():

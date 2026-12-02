@@ -93,4 +93,5 @@ def test_replay_protection_survives_server_restart(tmp_path):
     restarted = TestClient(create_app(db, keys))                 # fresh process, same database
     replay = env(7, records=[{**REC[0], "ts": 9.0}])
     assert restarted.post("/api/v1/ingest", json=replay).status_code == 409
-    assert restarted.get("/api/v1/links").json()["links"][0]["last_seq"] == 7
+    links = {n["node_id"]: n for n in restarted.get("/api/v1/links").json()["links"]}
+    assert links["node-a"]["last_seq"] == 7

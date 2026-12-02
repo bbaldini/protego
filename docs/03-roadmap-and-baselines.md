@@ -11,7 +11,7 @@ gantt
   dateFormat YYYY-MM
   axisFormat %Y-%m
   section Software
-  BL1.0-1.2 simulated data chain (this repo) :done, b12, 2026-11, 2026-12
+  BL1.0-1.3 simulated data chain + live console (this repo) :done, b12, 2026-11, 2026-12
   BL2.0 industrial baseline       :         b20, 2027-01, 2027-06
   BL2.1 CMMS + fleet analytics    :         b21, 2027-06, 2027-10
   BL3.0 learned models, new assets :        b30, 2027-10, 2028-03
@@ -31,7 +31,8 @@ qualification and pilot depend on each other; no hardware exists yet.
 |---|---|---|---|
 | **BL1.0** | Edge feature extraction, store & forward, signed envelope, baseline/health, FAULT on failed operation, console | internal demo | released |
 | **BL1.1** | Robust trend + RUL, rate-limited raw curves, idempotent retransmission ([ECR-002](change-requests/ECR-002.md)), no-false-alarm test on healthy assets | internal demo | released |
-| **BL1.2** | Persistent replay protection (SYS-026, found while testing a server restart), requirements traceability as CI gate, design-to-cost study, B2 uplink decision ([ECR-001](change-requests/ECR-001.md)) | PDR entry | **current** |
+| **BL1.3** | Live maintenance console: line diagram from the interlocking diagnostic gateway, server-sent event stream, on-demand raw curves (SYS-014), heartbeats and link-lost detection (SYS-015), work orders with post-repair verification (SYS-036), scenario injection for demos | internal demo | **current** |
+| BL1.2 | Persistent replay protection (SYS-026, found while testing a server restart), requirements traceability as CI gate, design-to-cost study, B2 uplink decision ([ECR-001](change-requests/ECR-001.md)) | PDR entry | released |
 | **BL2.0** | Industrial hardware, mTLS + secure boot + signed OTA, key provisioning, time-series DB, SSO, SL-T 2 evidence, environmental & EMC qualification | CDR, then qualification review | next |
 | BL2.1 | CMMS work-order interface, fleet-level KPIs, compact binary encoding (CBOR) | pilot readiness | planned |
 | BL3.0 | Models trained on pilot failures (curve classification), switch heaters and axle counters as new asset types | product line review | planned |

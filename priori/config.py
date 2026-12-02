@@ -7,10 +7,13 @@ SITES = {
 }
 
 
+GATEWAYS = {"ixl-gw": "Interlocking diagnostic gateway (one-way)"}
+
+
 def dev_keys() -> dict[str, tuple[str, bytes]]:
     """Demo key table: key_id -> (bound node_id, secret).
 
     Production: per-node keys provisioned at manufacturing into a secure
     element and rotated over the air (docs/04-cybersecurity.md, SEC-07).
     """
-    return {f"k-{n}": (n, f"demo-secret-{n}".encode()) for n in SITES}
+    return {f"k-{n}": (n, f"demo-secret-{n}".encode()) for n in [*SITES, *GATEWAYS]}

@@ -7,10 +7,47 @@ artefacts as well as the code: requirements with automated traceability,
 architecture, cybersecurity concept, V&V plan, configuration
 management, design-to-cost and risk register.
 
-> Portfolio project. The sensors and assets are **simulated** with
-> behavioural models, and prices and failure rates are illustrative. The
-> point is the end-to-end product method: what to build, why, how it is
-> verified, and what it costs.
+> Portfolio project. The sensors, the trains and the interlocking are
+> **simulated** (behavioural models on a test bench). Everything from the
+> datalogger onwards is the real data chain. Prices and failure rates are
+> illustrative. The point is the end-to-end product method: what to build,
+> why, how it is verified, and what it costs.
+
+![Live line diagram](docs/img/live-line.gif)
+
+## Try it
+
+```bash
+pip install -r requirements.txt
+python -m priori.demo          # builds 30 days of history, starts the line, opens the console
+```
+
+The console opens at http://127.0.0.1:8820. It shows:
+
+- **Line overview**: a live track diagram fed by the interlocking diagnostic
+  gateway. It shows occupied sections, set routes, point blades, signals,
+  level-crossing barriers and the two trains crossing at Station B.
+- **Assets**: eleven point machines, track circuits and level crossings
+  across three sites, each with status and health.
+- **Asset panel**: health gauge, remaining useful life, the diagnosis in
+  plain words, a *live scope* of the motor current against the
+  commissioning signature, and 30-day trends against alert and fault
+  limits. From here you can open a work order.
+- **Event log, work orders, data links & security**, with toasts for
+  anything that needs a person.
+
+What happens when you open it:
+
+- **PM-201 starts obstructed.** Its throws time out, and the train that
+  needs it is held at a red signal. Click *Dispatch maintenance*: a
+  simulated team fixes it, the work order closes, the asset goes to WATCH
+  until new throws confirm the repair, and the train leaves.
+- **PM-101 is losing lubrication.** Its current curve sits above the
+  signature and the trend gives about 2–3 days to the fault limit.
+- **Scenarios menu.** You can obstruct another point, cut Site B's uplink
+  for 30 s (the datalogger buffers and then catches up with nothing lost),
+  or launch a cyber attack (forged, replayed and masqueraded messages are
+  rejected and logged).
 
 ![Maintenance console](docs/img/console.png)
 
@@ -20,40 +57,34 @@ management, design-to-cost and risk register.
 point machines ─┐  clamp / isolated taps    ┌──────────────────────┐   signed records    ┌──────────────────────┐
 track circuits ─┼──(listen-only, SIL0)────▶ │ site datalogger      │ ──────────────────▶ │ maintenance server   │
 level crossings ┘                           │ features at the edge │  seq · MAC · fresh  │ health · trend · RUL │
-                                            │ store & forward 72 h │                     │ console · audit log  │
+                                            │ store & forward 72 h │ ◀── ack: raw_for ── │ live stream (SSE)    │
+interlocking ──── event recorder, one-way ──▶ diagnostic gateway   │                     │ console · work orders│
                                             └──────────────────────┘                     └──────────────────────┘
 ```
 
 - **Edge**: extracts throw time, peak/running current and energy from each
-  point operation, samples track circuits and level crossings, keeps the raw
-  curve of failed or anomalous operations, and buffers through outages.
-  Uplink volume is 8–10× smaller than the digitised data.
-- **Secure channel**: per-node HMAC, sequence numbers, freshness window,
-  idempotent retransmission. Covers the EN 50159 threat list; replay state
-  survives server restarts.
-- **Condition monitoring**: per-asset commissioning baseline, 0–100 health
-  index, Theil–Sen trend on daily values, days to fault limit, OK / WATCH /
-  ALERT / FAULT, and a reason a maintainer can read.
-- **Console**: fleet status, trends against limits, raw curves, link health
-  and security events.
+  point operation, samples track circuits and level crossings, and buffers
+  through outages. Uplink volume is 8–10× smaller than the digitised data.
+  Raw curves are sent for failed or anomalous operations and, *on demand*,
+  for an asset that a maintainer is watching live.
+- **Secure channel**: per-node HMAC, sequence numbers, a freshness window,
+  idempotent retransmission and heartbeats. Covers the EN 50159 threat list;
+  replay state survives server restarts.
+- **Condition monitoring**: a commissioning baseline for each asset, a 0–100
+  health index, a Theil–Sen trend on daily values, days to fault limit, and
+  OK / WATCH / ALERT / FAULT with a reason a person can read. Closing a work
+  order resets the assessment until new data verifies the repair.
 
-The 30-day demo covers three sites and eleven assets: a point machine
-losing lubrication, a ballast stone in a switch, a corroding rail bond, a
-worn barrier gearbox with a mains failure, a 2.5-day uplink outage and
-three attacks on the channel. The healthy assets stay healthy through
-cold mornings and rain.
-
-## Run it
+Each piece can also run on its own:
 
 ```bash
-pip install -r requirements.txt
-python -m priori.server                # console on http://127.0.0.1:8820
-python -m priori.sim --days 30         # backfill 30 days, then attacks (add --live to keep streaming)
+python -m priori.server                # console + API on :8820 (PRIORI_DB=priori.db)
+python -m priori.sim --days 30 --live  # history, then live trains, against that server
 ```
 
-To replay the demo, stop the server and delete `priori.db`. The server
-remembers each node's sequence number, so a freshly started simulator is
-rejected as a replay. That is the intended behaviour (SYS-026).
+To restart from scratch, delete `priori.db`. The server remembers each
+node's sequence number, so a freshly started simulator is rejected as a
+replay. That is the intended behaviour (SYS-026).
 
 ## Verify it
 
@@ -87,9 +118,10 @@ requirement in the current baseline is not covered:
 ## Layout
 
 ```
-priori/        assets.py (simulated sensors) · datalogger.py (edge) · protocol.py (secure envelope)
-               store.py · analytics.py (health, trend, RUL) · server.py (API) · sim.py (fleet demo)
-dashboard/     maintenance console (single HTML file, no external dependencies)
+priori/        datalogger.py (edge) · protocol.py (secure envelope) · store.py · analytics.py (health, trend, RUL)
+               server.py (API + live stream) · demo.py (one-command demo)
+               test bench: assets.py (asset models) · world.py + layout.py (trains, toy interlocking) · sim.py
+dashboard/     maintenance console (single HTML file, vanilla JS + SVG + canvas, no build step)
 requirements/  system requirements (YAML)
 hardware/      BOM and cost / reliability model
 tools/         trace.py (traceability gate) · dtc.py (design-to-cost)

@@ -22,7 +22,28 @@ Every requirement in `requirements/requirements.yaml` has one method:
 current baseline has no passing test or no evidence document.
 Current matrix: [generated/traceability.md](generated/traceability.md).
 
-## Demonstration (SYS-040)
+## Demonstration (SYS-040, SYS-041, SYS-042)
+
+Live console (BL1.3): `python -m priori.demo`.
+
+1. The line diagram updates several times per second: occupied sections in
+   red, set routes in green, point blades, signals, barriers and trains.
+   PM-201 is obstructed at start: its throws time out, the train needing
+   it is held at a red signal, the event log and a toast report it.
+2. Select PM-201 → *Dispatch maintenance*: a work order opens; the
+   simulated team repairs the point, the work order closes, the asset
+   shows WATCH "awaiting first operations" and returns to OK after the
+   next throws (SYS-036). The held train departs.
+3. *Scenarios → Cut Site B uplink*: Site B turns offline within 6 s
+   (SYS-015), the edge buffers; after 30 s it delivers the backlog and the
+   log reports "nothing lost".
+4. *Scenarios → Cyber attack*: three rejected messages appear in the
+   Security filter and the Data links tab.
+5. With an asset panel open, every throw of that point machine arrives
+   with its raw current curve (SYS-014) and is drawn on the scope against
+   the commissioning signature.
+
+Historical view (BL1.0):
 
 1. `python -m priori.server` and `python -m priori.sim --days 30`.
 2. Console shows 11 assets on 3 sites; expected classification:

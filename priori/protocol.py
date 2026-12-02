@@ -40,9 +40,11 @@ def sign(envelope: dict, key: bytes) -> dict:
 
 
 def make_envelope(node_id: str, key_id: str, seq: int, records: list[dict],
-                  key: bytes, sent_ts: float | None = None, fw: str = "") -> dict:
+                  key: bytes, sent_ts: float | None = None, fw: str = "",
+                  meta: dict | None = None) -> dict:
     env = {
         "fw": fw,
+        "meta": meta or {},
         "v": PROTOCOL_VERSION,
         "node_id": node_id,
         "key_id": key_id,

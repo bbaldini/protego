@@ -51,6 +51,8 @@ def extract(raw: dict) -> dict:
         feats = {"v_relay": raw["v_relay"], "occupied": raw["occupied"]}
     elif kind == "level_crossing":
         feats = {"lower_s": raw["lower_s"], "battery_v": raw["battery_v"]}
+    elif kind == "ixl":   # interlocking state from the one-way diagnostic gateway
+        return {"asset_id": "IXL", "kind": kind, "ts": raw["ts"], "f": raw["state"]}
     else:
         raise ValueError(f"unknown asset kind {kind}")
     return {"asset_id": raw["asset_id"], "kind": kind, "ts": raw["ts"], "f": feats}
@@ -67,6 +69,8 @@ def adc_bytes(raw: dict) -> int:
         return len(raw["current"]) * 3 * 2
     if raw["kind"] == "track_circuit":
         return 900 * 2
+    if raw["kind"] == "ixl":
+        return 0
     return 500 * 2 * 2
 
 
@@ -87,6 +91,10 @@ class EdgeReference:
         if rec["kind"] != "point_machine":
             return False
         f, aid = rec["f"], rec["asset_id"]
+        if aid not in self.hist:          # commissioning signature: first curve is always kept
+            self.hist[aid] = []
+            self.last_kept[aid] = rec["ts"]
+            return True
         if not f["completed"]:
             self.last_kept[aid] = rec["ts"]
             return True
@@ -148,16 +156,38 @@ class Datalogger:
         self.ref = EdgeReference()
         self.bytes_raw = 0
         self.bytes_sent = 0
+        self.raw_for: set[str] = set()     # assets someone is watching live (from the server ack)
+        self.last_ack: dict = {}
 
     def acquire(self, raw: dict):
         self.bytes_raw += adc_bytes(raw)
         rec = extract(raw)
-        if self.ref.keep_raw(rec):                                  # implements: SYS-011
+        keep = self.ref.keep_raw(rec)                               # implements: SYS-011
+        if rec["kind"] == "point_machine" and (keep or rec["asset_id"] in self.raw_for):  # implements: SYS-014
             rec["raw"] = {"fs": raw["fs"], "current": raw["current"]}
         self.buffer.push(rec)
 
-    def flush(self, send: Callable[[dict], bool], now: float | None = None) -> int:
-        """Send buffered records in batches. `send` returns True when the server acked.
+    def heartbeat(self, send: Callable[[dict], object], now: float | None = None) -> bool:
+        """Empty signed message so the server can tell 'nothing to report' from 'link down'."""
+        if len(self.buffer):
+            return bool(self.flush(send, now))
+        seq = self.seq + 1
+        env = make_envelope(self.node_id, self.key_id, seq, [], self.key, sent_ts=now,
+                            fw=FIRMWARE_VERSION, meta={"buffered": 0, "dropped": self.buffer.dropped})
+        ack = send(env)
+        if ack:
+            self.seq = seq
+            if isinstance(ack, dict):
+                self.last_ack = ack
+                self.raw_for = set(ack.get("raw_for", []))
+        return bool(ack)
+
+    def flush(self, send: Callable[[dict], object], now: float | None = None) -> int:
+        """Send buffered records in batches. `send` returns a truthy ack (True or the
+        server's JSON reply) or False when the uplink is down.
+
+        The server's reply may carry `raw_for`: assets with a live view open in a
+        console, for which raw curves are streamed on demand (SYS-014).
 
         The sequence number advances only on ack. If the server stored a batch
         but the ack was lost, the retry carries the same sequence number and
@@ -172,10 +202,15 @@ class Datalogger:
             seq = self.seq + 1
             env = make_envelope(self.node_id, self.key_id, seq,
                                 [r for _, r in items], self.key, sent_ts=now,
-                                fw=FIRMWARE_VERSION)
+                                fw=FIRMWARE_VERSION,
+                                meta={"buffered": len(self.buffer), "dropped": self.buffer.dropped})
             payload_len = len(json.dumps(env))
-            if not send(env):
+            ack = send(env)
+            if not ack:
                 return delivered      # uplink down: keep everything, retry later
+            if isinstance(ack, dict):
+                self.last_ack = ack
+                self.raw_for = set(ack.get("raw_for", []))
             self.seq = seq
             self.bytes_sent += payload_len
             self.buffer.ack(items[-1][0])
