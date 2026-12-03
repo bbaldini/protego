@@ -28,6 +28,11 @@ python tools/build_paths.py     # once: track geometry between stops from OpenSt
 python -m protego.demo          # builds 30 days of history, starts the line, opens the console
 ```
 
+To see the technical-assistance desk on the same map, clone
+[Reparo](https://github.com/bbaldini/reparo) next to this repo
+(`git clone https://github.com/bbaldini/reparo ../reparo`): the demo starts it
+for you.
+
 Live delays and disruptions need two free API keys from
 [opentransportdata.swiss](https://api-manager.opentransportdata.swiss)
 (APIs *GTFS-RT* and *GTFS-SA*), saved one per file as
@@ -63,8 +68,9 @@ The console opens at http://127.0.0.1:8820. It shows:
 - **Field service**: the stations looked after by the technical-assistance
   desk of [Reparo](https://github.com/bbaldini/reparo) appear as diamonds,
   coloured by open tickets and predicted controller resets, with the twin
-  on each. Run `python -m reparo.server` next to Protego (or set
-  `REPARO_URL`); without it the layer is simply empty.
+  on each. `python -m protego.demo` starts Reparo too when its checkout
+  sits next to this one (`../reparo`, or `--reparo PATH`); an instance
+  already running at `REPARO_URL` is used as is.
 - **Monitored section**: the real line on swisstopo aerial imagery (pan and
   zoom down to single tracks), fed by the interlocking diagnostic gateway.
   It shows occupied sections, set routes, point blades, signals and

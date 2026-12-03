@@ -561,7 +561,7 @@ function buildMimic(){
   map.on("moveend",()=>NET.poll());
   initNet();
   map.on("dragstart",()=>{follow=null;NET.follow=null;renderFollow()});
-  for(const b of document.querySelectorAll("#views button"))b.onclick=()=>{follow=null;NET.follow=null;renderFollow();map.flyToBounds(VIEWS[b.dataset.v],{paddingTopLeft:[0,70],paddingBottomRight:[240,30],duration:.8})};
+  for(const b of document.querySelectorAll("#views button"))b.onclick=()=>{follow=null;NET.follow=null;renderFollow();if(b.dataset.v==="fs"&&!FS.available)toast("warn","Field service off","Reparo is not running: start it with python -m reparo.server, or launch python -m protego.demo with the reparo checkout next to this one.");map.flyToBounds(VIEWS[b.dataset.v],{paddingTopLeft:[0,70],paddingBottomRight:[240,30],duration:.8})};
   drawStatic();
 }
 function assetLL(id){const L=S.layout,G=L.geo;
